@@ -1,0 +1,6 @@
+{
+  "name": "Lumen Slide",
+  "description": "A 100-level tactile sliding puzzle game progressing from easy 2-move boards to multi-mechanic labyrinths across five chapters with cloud-synced progress.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

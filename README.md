@@ -13,6 +13,7 @@ An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Gu
 - Offline progress tracking with best moves and up to three stars per level.
 - Hints computed from the current board state, plus undo and restart controls.
 - Swipe input and directional buttons.
+- Automatic release checks on launch with a manual check and release link in the home screen.
 
 ## Chapters
 
@@ -33,6 +34,8 @@ Open the project in Android Studio, or build a debug APK from the repository roo
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+Update checks use GitHub's latest-release API and require the repository's release feed to be public. If the feed cannot be reached, the game remains playable and the check can be retried from the home screen.
 
 ## Stack
 

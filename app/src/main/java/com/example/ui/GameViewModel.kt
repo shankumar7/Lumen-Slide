@@ -3,6 +3,8 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import kotlinx.coroutines.CancellationException
 import com.example.data.LevelProgressEntity
 import com.example.data.ProgressRepository
 import com.example.game.Chapter
@@ -11,6 +13,8 @@ import com.example.game.GridPos
 import com.example.game.LevelGenerator
 import com.example.game.PuzzleLevel
 import com.example.game.PuzzlePhysics
+import com.example.updates.GitHubReleaseUpdateChecker
+import com.example.updates.ReleaseCheckResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,8 +71,19 @@ data class OverallProgressUiState(
     val freePlayUnlocked: Boolean = false
 )
 
+enum class UpdateCheckStatus { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, FAILED }
+
+data class UpdateCheckUiState(
+    val status: UpdateCheckStatus = UpdateCheckStatus.IDLE,
+    val currentVersion: String = BuildConfig.VERSION_NAME,
+    val latestVersion: String? = null,
+    val releaseUrl: String? = null,
+    val releaseNotes: String? = null
+)
+
 class GameViewModel(
-    private val progressRepository: ProgressRepository
+    private val progressRepository: ProgressRepository,
+    private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
 ) : ViewModel() {
 
     private val _screen = MutableStateFlow<AppScreen>(AppScreen.Home)
@@ -100,7 +115,39 @@ class GameViewModel(
     private val _playState = MutableStateFlow(createInitialPlayState(1))
     val playState: StateFlow<PlayUiState> = _playState.asStateFlow()
 
+    private val _updateCheck = MutableStateFlow(UpdateCheckUiState())
+    val updateCheck: StateFlow<UpdateCheckUiState> = _updateCheck.asStateFlow()
+
     private var returnToLevelSelectChapter: Int? = null
+
+    init {
+        checkForUpdates()
+    }
+
+    fun checkForUpdates() {
+        if (_updateCheck.value.status == UpdateCheckStatus.CHECKING) return
+        _updateCheck.update { it.copy(status = UpdateCheckStatus.CHECKING) }
+        viewModelScope.launch {
+            _updateCheck.value = try {
+                when (val result = releaseUpdateChecker.check(BuildConfig.VERSION_NAME)) {
+                    is ReleaseCheckResult.UpdateAvailable -> UpdateCheckUiState(
+                        status = UpdateCheckStatus.AVAILABLE,
+                        latestVersion = result.version,
+                        releaseUrl = result.releaseUrl,
+                        releaseNotes = result.releaseNotes
+                    )
+                    is ReleaseCheckResult.UpToDate -> UpdateCheckUiState(
+                        status = UpdateCheckStatus.UP_TO_DATE,
+                        latestVersion = result.latestVersion
+                    )
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                UpdateCheckUiState(status = UpdateCheckStatus.FAILED)
+            }
+        }
+    }
 
     fun navigateHome() {
         returnToLevelSelectChapter = null
@@ -341,11 +388,14 @@ class GameViewModel(
         )
     }
 
-    class Factory(private val repository: ProgressRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: ProgressRepository,
+        private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(GameViewModel::class.java)) {
-                return GameViewModel(repository) as T
+                return GameViewModel(repository, releaseUpdateChecker) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

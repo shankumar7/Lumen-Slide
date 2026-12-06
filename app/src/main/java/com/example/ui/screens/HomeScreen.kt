@@ -34,10 +34,12 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -70,10 +72,14 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.game.Chapter
 import com.example.ui.OverallProgressUiState
+import com.example.ui.UpdateCheckStatus
+import com.example.ui.UpdateCheckUiState
 import com.example.ui.theme.AnchorEmerald
 import com.example.ui.theme.BeaconGold
 import com.example.ui.theme.HazardCoral
 import com.example.ui.theme.LumenCyan
+import com.example.ui.theme.LumenCyanDeep
+import com.example.ui.theme.LumenCyanGlow
 import com.example.ui.theme.MistSlate
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
@@ -85,12 +91,16 @@ import com.example.ui.theme.StarlightWhite
 @Composable
 fun HomeScreen(
     overallProgress: OverallProgressUiState,
+    updateCheck: UpdateCheckUiState,
     onContinuePlay: (Int) -> Unit,
     onOpenLevelSelect: (Int) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenRelease: (String) -> Unit,
     onResetProgress: () -> Unit
 ) {
     var showHowToPlay by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     val nextLevelToPlay = overallProgress.highestUnlockedLevel
     val allCompleted = overallProgress.completedCount >= Chapter.TOTAL_LEVELS
@@ -123,8 +133,22 @@ fun HomeScreen(
                             onOpenLevelSelect(Chapter.forLevel(nextLevelToPlay).index)
                         },
                         onHowToPlayClick = { showHowToPlay = true },
-                        onResetClick = { showResetConfirm = true }
+                        onResetClick = { showResetConfirm = true },
+                        onCheckForUpdates = {
+                            showUpdateDialog = true
+                            onCheckForUpdates()
+                        },
+                        updateCheck = updateCheck
                     )
+                }
+
+                if (updateCheck.status == UpdateCheckStatus.AVAILABLE && updateCheck.releaseUrl != null) {
+                    item(key = "update_available") {
+                        UpdateAvailableCard(
+                            version = updateCheck.latestVersion.orEmpty(),
+                            onOpenRelease = { onOpenRelease(updateCheck.releaseUrl) }
+                        )
+                    }
                 }
 
                 // Section Header
@@ -227,6 +251,129 @@ fun HomeScreen(
             }
         )
     }
+
+    if (showUpdateDialog) {
+        UpdateCheckDialog(
+            state = updateCheck,
+            onDismiss = { showUpdateDialog = false },
+            onCheckAgain = onCheckForUpdates,
+            onOpenRelease = {
+                showUpdateDialog = false
+                updateCheck.releaseUrl?.let(onOpenRelease)
+            }
+        )
+    }
+}
+
+@Composable
+private fun UpdateAvailableCard(
+    version: String,
+    onOpenRelease: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = LumenCyanDeep.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, LumenCyan.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdateAlt,
+                contentDescription = null,
+                tint = LumenCyanGlow,
+                modifier = Modifier.size(24.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Update available",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = StarlightWhite
+                )
+                Text(
+                    text = "Lumen Slide $version is available",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MistSlate
+                )
+            }
+            TextButton(onClick = onOpenRelease) {
+                Text("View", color = LumenCyanGlow)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateCheckDialog(
+    state: UpdateCheckUiState,
+    onDismiss: () -> Unit,
+    onCheckAgain: () -> Unit,
+    onOpenRelease: () -> Unit
+) {
+    val title = when (state.status) {
+        UpdateCheckStatus.CHECKING -> "Checking for updates"
+        UpdateCheckStatus.UP_TO_DATE -> "You’re up to date"
+        UpdateCheckStatus.AVAILABLE -> "A new version is ready"
+        UpdateCheckStatus.FAILED -> "Couldn’t check right now"
+        UpdateCheckStatus.IDLE -> "App updates"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianCard,
+        titleContentColor = StarlightWhite,
+        textContentColor = MistSlate,
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (state.status == UpdateCheckStatus.CHECKING) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = LumenCyan,
+                            strokeWidth = 2.dp
+                        )
+                        Text("Looking for the latest release…")
+                    }
+                } else {
+                    val message = when (state.status) {
+                        UpdateCheckStatus.UP_TO_DATE -> "You’re running ${state.currentVersion}. The latest release is ${state.latestVersion ?: state.currentVersion}."
+                        UpdateCheckStatus.AVAILABLE -> "Version ${state.latestVersion} is ready to download. You’ll review the release before installing it."
+                        UpdateCheckStatus.FAILED -> "Couldn’t reach GitHub’s public release feed. Check your connection and try again."
+                        UpdateCheckStatus.IDLE -> "Check GitHub for the latest Lumen Slide release."
+                        UpdateCheckStatus.CHECKING -> "Looking for the latest release…"
+                    }
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                    if (state.status == UpdateCheckStatus.AVAILABLE && !state.releaseNotes.isNullOrBlank()) {
+                        Text(
+                            text = state.releaseNotes.take(360),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MistSlate
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                state.status == UpdateCheckStatus.AVAILABLE -> TextButton(onClick = onOpenRelease) {
+                    Text("View release", color = LumenCyan)
+                }
+                state.status != UpdateCheckStatus.CHECKING -> TextButton(onClick = onCheckAgain) {
+                    Text("Check again", color = LumenCyan)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = MistSlate) }
+        }
+    )
 }
 
 @Composable
@@ -237,7 +384,9 @@ private fun HeroBannerCard(
     onPlayClick: () -> Unit,
     onAllLevelsClick: () -> Unit,
     onHowToPlayClick: () -> Unit,
-    onResetClick: () -> Unit
+    onResetClick: () -> Unit,
+    onCheckForUpdates: () -> Unit,
+    updateCheck: UpdateCheckUiState
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -303,6 +452,30 @@ private fun HeroBannerCard(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconButton(
+                            onClick = onCheckForUpdates,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("check_for_updates_button")
+                        ) {
+                            if (updateCheck.status == UpdateCheckStatus.CHECKING) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = LumenCyan,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.SystemUpdateAlt,
+                                    contentDescription = "Check for updates",
+                                    tint = if (updateCheck.status == UpdateCheckStatus.AVAILABLE) {
+                                        LumenCyanGlow
+                                    } else {
+                                        StarlightWhite
+                                    }
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = onHowToPlayClick,
                             modifier = Modifier

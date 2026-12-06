@@ -1,6 +1,8 @@
 package com.example
 
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -38,20 +40,29 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LumenSlideTheme {
-                LumenSlideApp(repository = repository)
+                LumenSlideApp(
+                    repository = repository,
+                    onOpenRelease = { url ->
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-fun LumenSlideApp(repository: ProgressRepository) {
+fun LumenSlideApp(
+    repository: ProgressRepository,
+    onOpenRelease: (String) -> Unit
+) {
     val factory = remember(repository) { GameViewModel.Factory(repository) }
     val viewModel: GameViewModel = viewModel(factory = factory)
 
     val screen by viewModel.screen.collectAsStateWithLifecycle()
     val overallProgress by viewModel.overallProgress.collectAsStateWithLifecycle()
     val playState by viewModel.playState.collectAsStateWithLifecycle()
+    val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
 
     AnimatedContent(
         targetState = screen,
@@ -62,8 +73,11 @@ fun LumenSlideApp(repository: ProgressRepository) {
             is AppScreen.Home -> {
                 HomeScreen(
                     overallProgress = overallProgress,
+                    updateCheck = updateCheck,
                     onContinuePlay = { levelNum -> viewModel.startLevel(levelNum, fromLevelSelect = false) },
                     onOpenLevelSelect = { chapterIdx -> viewModel.openLevelSelect(chapterIdx) },
+                    onCheckForUpdates = { viewModel.checkForUpdates() },
+                    onOpenRelease = onOpenRelease,
                     onResetProgress = { viewModel.resetAllProgress() }
                 )
             }

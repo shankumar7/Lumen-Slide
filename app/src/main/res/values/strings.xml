@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Lumen Slide</string>
-    <string name="tagline">100 handcrafted &amp; verified sliding puzzles</string>
+    <string name="tagline">A little light. A lot of momentum.</string>
     <string name="continue_level">Play Level %1$d</string>
     <string name="play_again_master">Replay Level 100</string>
     <string name="all_levels">All 100 Levels</string>
@@ -10,7 +10,7 @@
     <string name="reset_progress_body">This will clear your completed levels and star ratings across all 100 levels.</string>
     <string name="cancel">Cancel</string>
     <string name="confirm_reset">Reset</string>
-    <string name="chapters_heading">5 Progressive Chapters</string>
+    <string name="chapters_heading">Explore the chapters</string>
     <string name="levels_completed_format">%1$d / 100 Levels</string>
     <string name="stars_earned_format">%1$d / 300</string>
     <string name="chapter_levels_range">Levels %1$d–%2$d</string>

@@ -3,36 +3,36 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Core Obsidian Surfaces
-val ObsidianVoid = Color(0xFF0B0F1A)
-val ObsidianDeck = Color(0xFF121829)
-val ObsidianCard = Color(0xFF182136)
-val ObsidianElevated = Color(0xFF202C46)
-val ObsidianBorder = Color(0xFF2B3A5C)
+val ObsidianVoid = Color(0xFF101619)
+val ObsidianDeck = Color(0xFF171F23)
+val ObsidianCard = Color(0xFF1D292D)
+val ObsidianElevated = Color(0xFF26363A)
+val ObsidianBorder = Color(0xFF34474A)
 
 // Text & Neutrals
-val StarlightWhite = Color(0xFFF3F6FC)
-val MistSlate = Color(0xFF9FB0CE)
-val DimSlate = Color(0xFF647594)
+val StarlightWhite = Color(0xFFF1F4EF)
+val MistSlate = Color(0xFFAAB8B3)
+val DimSlate = Color(0xFF71817D)
 
 // Luminous Game Accents
-val LumenCyan = Color(0xFF22D3EE)
-val LumenCyanGlow = Color(0xFF67E8F9)
-val LumenCyanDeep = Color(0xFF0E3A4D)
+val LumenCyan = Color(0xFF70C9C1)
+val LumenCyanGlow = Color(0xFFA7E2D8)
+val LumenCyanDeep = Color(0xFF193F40)
 
-val BeaconGold = Color(0xFFFBBF24)
-val BeaconGoldGlow = Color(0xFFFDE68A)
-val BeaconGoldDeep = Color(0xFF42310B)
+val BeaconGold = Color(0xFFE1BD70)
+val BeaconGoldGlow = Color(0xFFF1DDA0)
+val BeaconGoldDeep = Color(0xFF40371F)
 
-val AnchorEmerald = Color(0xFF34D399)
-val AnchorEmeraldDeep = Color(0xFF0F3B2E)
+val AnchorEmerald = Color(0xFF80C9A5)
+val AnchorEmeraldDeep = Color(0xFF203D32)
 
-val RiftViolet = Color(0xFFA78BFA)
-val RiftVioletDeep = Color(0xFF2E1E59)
+val RiftViolet = Color(0xFFB2A1D5)
+val RiftVioletDeep = Color(0xFF342D45)
 
-val HazardCoral = Color(0xFFFB7185)
-val HazardCoralDeep = Color(0xFF4A1525)
+val HazardCoral = Color(0xFFE68E88)
+val HazardCoralDeep = Color(0xFF492B2C)
 
-val WallSlateTop = Color(0xFF2A3652)
-val WallSlateSide = Color(0xFF1A2338)
-val TileFloor = Color(0xFF111827)
-val TileFloorAlt = Color(0xFF131B2E)
+val WallSlateTop = Color(0xFF334449)
+val WallSlateSide = Color(0xFF202C30)
+val TileFloor = Color(0xFF151E21)
+val TileFloorAlt = Color(0xFF192326)

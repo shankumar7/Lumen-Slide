@@ -1,10 +1,10 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,13 +55,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -250,12 +252,7 @@ private fun HeroBannerCard(
                     .fillMaxWidth()
                     .height(196.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_hero_banner_1796559639812),
-                    contentDescription = "Lumen Slide labyrinth hero artwork",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                PuzzleHeaderArt(modifier = Modifier.fillMaxSize())
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -432,6 +429,71 @@ private fun HeroBannerCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PuzzleHeaderArt(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.background(ObsidianDeck)) {
+        val routePoints = listOf(
+            Offset(size.width * 0.46f, size.height * 0.78f),
+            Offset(size.width * 0.46f, size.height * 0.58f),
+            Offset(size.width * 0.63f, size.height * 0.58f),
+            Offset(size.width * 0.63f, size.height * 0.39f),
+            Offset(size.width * 0.84f, size.height * 0.39f),
+            Offset(size.width * 0.84f, size.height * 0.21f)
+        )
+        val mazeLines = listOf(
+            listOf(0.40f to 0.18f, 0.40f to 0.49f, 0.57f to 0.49f),
+            listOf(0.57f to 0.49f, 0.57f to 0.31f, 0.75f to 0.31f),
+            listOf(0.75f to 0.31f, 0.75f to 0.56f, 0.94f to 0.56f),
+            listOf(0.48f to 0.70f, 0.54f to 0.70f, 0.54f to 0.64f),
+            listOf(0.89f to 0.16f, 0.95f to 0.16f, 0.95f to 0.26f)
+        )
+
+        mazeLines.forEach { points ->
+            val path = Path().apply {
+                points.forEachIndexed { index, (x, y) ->
+                    val point = Offset(size.width * x, size.height * y)
+                    if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                }
+            }
+            drawPath(
+                path = path,
+                color = MistSlate.copy(alpha = 0.28f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+
+        val route = Path().apply {
+            routePoints.forEachIndexed { index, point ->
+                if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+            }
+        }
+        drawPath(
+            path = route,
+            color = LumenCyan.copy(alpha = 0.18f),
+            style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawPath(
+            path = route,
+            color = LumenCyan,
+            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+
+        val start = routePoints.first()
+        drawCircle(LumenCyan.copy(alpha = 0.16f), radius = 12.dp.toPx(), center = start)
+        drawCircle(LumenCyan, radius = 4.dp.toPx(), center = start)
+
+        val goal = routePoints.last()
+        val beacon = Path().apply {
+            moveTo(goal.x, goal.y - 7.dp.toPx())
+            lineTo(goal.x + 7.dp.toPx(), goal.y)
+            lineTo(goal.x, goal.y + 7.dp.toPx())
+            lineTo(goal.x - 7.dp.toPx(), goal.y)
+            close()
+        }
+        drawPath(beacon, BeaconGold)
     }
 }
 

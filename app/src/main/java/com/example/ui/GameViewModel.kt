@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import kotlinx.coroutines.CancellationException
+import com.example.data.DailyProgress
+import com.example.data.DailyRepository
 import com.example.data.LevelProgressEntity
 import com.example.data.ProgressRepository
 import com.example.game.Chapter
@@ -30,6 +32,7 @@ sealed interface AppScreen {
     data object Home : AppScreen
     data class LevelSelect(val chapterIndex: Int = 0) : AppScreen
     data class Play(val levelNumber: Int) : AppScreen
+    data object Daily : AppScreen
 }
 
 data class MoveSnapshot(
@@ -44,7 +47,10 @@ data class LevelCompletion(
     val parMoves: Int,
     val stars: Int,
     val isNewBest: Boolean,
-    val hasNextLevel: Boolean
+    val hasNextLevel: Boolean,
+    val hintsUsed: Int = 0,
+    val isDaily: Boolean = false,
+    val dailyStreak: Int = 0
 )
 
 data class PlayUiState(
@@ -60,8 +66,24 @@ data class PlayUiState(
     val isHazardAlert: Boolean = false,
     val hazardFlashId: Long = 0L,
     val isComputingHint: Boolean = false,
+    /** Number of hints taken this attempt; any hint caps the result at 2 stars. */
+    val hintsUsed: Int = 0,
+    /** Set the moment the puck reaches an unlocked beacon, before the result is saved. */
+    val isSolved: Boolean = false,
     val completion: LevelCompletion? = null
-)
+) {
+    val acceptsInput: Boolean get() = !isSolved && completion == null
+
+    /** Stars this attempt would earn if it ended in [moves] moves. */
+    fun projectedStars(moves: Int): Int {
+        val raw = level.calculateStars(moves)
+        return if (hintsUsed > 0) minOf(raw, MAX_STARS_WITH_HINT) else raw
+    }
+
+    companion object {
+        const val MAX_STARS_WITH_HINT = 2
+    }
+}
 
 data class OverallProgressUiState(
     val progressByLevel: Map<Int, LevelProgressEntity> = emptyMap(),
@@ -83,6 +105,7 @@ data class UpdateCheckUiState(
 
 class GameViewModel(
     private val progressRepository: ProgressRepository,
+    private val dailyRepository: DailyRepository,
     private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
 ) : ViewModel() {
 
@@ -114,6 +137,8 @@ class GameViewModel(
 
     private val _playState = MutableStateFlow(createInitialPlayState(1))
     val playState: StateFlow<PlayUiState> = _playState.asStateFlow()
+
+    val dailyProgress: StateFlow<DailyProgress> = dailyRepository.progress
 
     private val _updateCheck = MutableStateFlow(UpdateCheckUiState())
     val updateCheck: StateFlow<UpdateCheckUiState> = _updateCheck.asStateFlow()
@@ -173,18 +198,26 @@ class GameViewModel(
     fun startLevel(levelNumber: Int, fromLevelSelect: Boolean = false) {
         val clamped = levelNumber.coerceIn(1, Chapter.TOTAL_LEVELS)
         returnToLevelSelectChapter = if (fromLevelSelect) Chapter.forLevel(clamped).index else null
+        // Levels generate in a few milliseconds and are cached, so load them synchronously:
+        // the previous board must never stay live (and swipeable) while the new one appears.
+        _playState.value = createInitialPlayState(clamped)
         _screen.value = AppScreen.Play(clamped)
+    }
 
-        viewModelScope.launch {
-            val loadedLevel = withContext(Dispatchers.Default) {
-                LevelGenerator.getLevel(clamped)
-            }
-            _playState.value = PlayUiState(
-                level = loadedLevel,
-                puckPos = loadedLevel.start,
-                statusMessage = loadedLevel.mechanicHint
-            )
-        }
+    fun startDaily() {
+        dailyRepository.refresh()
+        returnToLevelSelectChapter = null
+        val level = LevelGenerator.dailyLevel(dailyRepository.progress.value.today)
+        _playState.value = PlayUiState(
+            level = level,
+            puckPos = level.start,
+            statusMessage = level.mechanicHint
+        )
+        _screen.value = AppScreen.Daily
+    }
+
+    fun refreshDaily() {
+        dailyRepository.refresh()
     }
 
     fun navigateBackFromPlay() {
@@ -198,7 +231,7 @@ class GameViewModel(
 
     fun swipe(direction: Direction) {
         val current = _playState.value
-        if (current.completion != null) return
+        if (!current.acceptsInput) return
 
         val result = PuzzlePhysics.simulateSlide(
             level = current.level,
@@ -208,24 +241,6 @@ class GameViewModel(
         )
         if (!result.moved) return
 
-        if (result.hitHazard) {
-            _playState.update { state ->
-                state.copy(
-                    puckPos = state.level.start,
-                    collectedKeys = emptySet(),
-                    moves = 0,
-                    history = emptyList(),
-                    lastTrailSegments = result.pathSegments,
-                    slideEventId = state.slideEventId + 1L,
-                    hintDirection = null,
-                    statusMessage = "Laser hit! Puck reset to start.",
-                    isHazardAlert = true,
-                    hazardFlashId = state.hazardFlashId + 1L
-                )
-            }
-            return
-        }
-
         val snapshot = MoveSnapshot(
             puckPos = current.puckPos,
             collectedKeys = current.collectedKeys,
@@ -234,10 +249,31 @@ class GameViewModel(
         val newMoves = current.moves + 1
         val newHistory = current.history + snapshot
 
+        if (result.hitHazard) {
+            // The hit still costs a move, but it can be undone instead of wiping the whole run.
+            _playState.update { state ->
+                state.copy(
+                    puckPos = state.level.start,
+                    collectedKeys = emptySet(),
+                    moves = newMoves,
+                    history = newHistory,
+                    lastTrailSegments = result.pathSegments,
+                    slideEventId = state.slideEventId + 1L,
+                    hintDirection = null,
+                    statusMessage = "Laser hit! Back to start. Tap Undo to rewind that slide.",
+                    isHazardAlert = true,
+                    hazardFlashId = state.hazardFlashId + 1L
+                )
+            }
+            return
+        }
+
         if (result.reachedGoal) {
-            val stars = current.level.calculateStars(newMoves)
-            val levelNum = current.level.levelNumber
-            val par = current.level.parMoves
+            val stars = current.projectedStars(newMoves)
+            val level = current.level
+            val levelNum = level.levelNumber
+            val par = level.parMoves
+            val hintsUsed = current.hintsUsed
             _playState.update { state ->
                 state.copy(
                     puckPos = result.endPos,
@@ -248,18 +284,26 @@ class GameViewModel(
                     slideEventId = state.slideEventId + 1L,
                     hintDirection = null,
                     statusMessage = null,
-                    isHazardAlert = false
+                    isHazardAlert = false,
+                    isSolved = true
                 )
             }
 
             viewModelScope.launch {
-                val isNewBest = progressRepository.recordLevelCompletion(
-                    levelNumber = levelNum,
-                    moves = newMoves,
-                    stars = stars
-                )
+                val dailyDay = level.dailyEpochDay
+                val isNewBest = if (dailyDay != null) {
+                    withContext(Dispatchers.IO) {
+                        dailyRepository.recordCompletion(dailyDay, newMoves, stars)
+                    }
+                } else {
+                    progressRepository.recordLevelCompletion(
+                        levelNumber = levelNum,
+                        moves = newMoves,
+                        stars = stars
+                    )
+                }
                 _playState.update { state ->
-                    if (state.level.levelNumber == levelNum) {
+                    if (state.level === level && state.isSolved) {
                         state.copy(
                             completion = LevelCompletion(
                                 levelNumber = levelNum,
@@ -267,7 +311,10 @@ class GameViewModel(
                                 parMoves = par,
                                 stars = stars,
                                 isNewBest = isNewBest,
-                                hasNextLevel = levelNum < Chapter.TOTAL_LEVELS
+                                hasNextLevel = dailyDay == null && levelNum < Chapter.TOTAL_LEVELS,
+                                hintsUsed = hintsUsed,
+                                isDaily = dailyDay != null,
+                                dailyStreak = if (dailyDay != null) dailyRepository.progress.value.currentStreak else 0
                             )
                         )
                     } else state
@@ -296,7 +343,7 @@ class GameViewModel(
 
     fun undo() {
         val current = _playState.value
-        if (current.completion != null || current.history.isEmpty()) return
+        if (!current.acceptsInput || current.history.isEmpty()) return
         val last = current.history.last()
         _playState.update { state ->
             state.copy(
@@ -317,12 +364,15 @@ class GameViewModel(
         _playState.value = PlayUiState(
             level = current.level,
             puckPos = current.level.start,
-            statusMessage = current.level.mechanicHint
+            statusMessage = current.level.mechanicHint,
+            slideEventId = current.slideEventId + 1L
         )
     }
 
     fun nextLevel() {
-        val currentNum = _playState.value.level.levelNumber
+        val currentLevel = _playState.value.level
+        if (currentLevel.isDaily) return
+        val currentNum = currentLevel.levelNumber
         if (currentNum < Chapter.TOTAL_LEVELS) {
             startLevel(currentNum + 1, fromLevelSelect = returnToLevelSelectChapter != null)
         }
@@ -330,7 +380,7 @@ class GameViewModel(
 
     fun requestHint() {
         val current = _playState.value
-        if (current.completion != null || current.isComputingHint) return
+        if (!current.acceptsInput || current.isComputingHint) return
 
         _playState.update { it.copy(isComputingHint = true) }
         val snapshotLevel = current.level
@@ -347,8 +397,10 @@ class GameViewModel(
                 )
             }
             _playState.update { state ->
-                if (state.level.levelNumber != snapshotLevel.levelNumber ||
-                    state.puckPos != snapshotPos
+                if (state.level !== snapshotLevel ||
+                    state.puckPos != snapshotPos ||
+                    state.collectedKeys != snapshotKeys ||
+                    !state.acceptsInput
                 ) {
                     state.copy(isComputingHint = false)
                 } else {
@@ -357,8 +409,9 @@ class GameViewModel(
                         state.copy(
                             isComputingHint = false,
                             hintDirection = dir,
+                            hintsUsed = state.hintsUsed + 1,
                             isHazardAlert = false,
-                            statusMessage = "Hint: Slide ${dir.label} (${solution.size} moves to goal)"
+                            statusMessage = "Hint: slide ${dir.label}. Hints cap this run at 2 stars."
                         )
                     } else {
                         state.copy(
@@ -376,6 +429,7 @@ class GameViewModel(
     fun resetAllProgress() {
         viewModelScope.launch {
             progressRepository.resetAllProgress()
+            withContext(Dispatchers.IO) { dailyRepository.reset() }
         }
     }
 
@@ -390,12 +444,13 @@ class GameViewModel(
 
     class Factory(
         private val repository: ProgressRepository,
+        private val dailyRepository: DailyRepository,
         private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(GameViewModel::class.java)) {
-                return GameViewModel(repository, releaseUpdateChecker) as T
+                return GameViewModel(repository, dailyRepository, releaseUpdateChecker) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

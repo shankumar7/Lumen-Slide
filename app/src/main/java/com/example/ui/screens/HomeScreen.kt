@@ -70,6 +70,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DailyProgress
 import com.example.game.Chapter
 import com.example.ui.OverallProgressUiState
 import com.example.ui.UpdateCheckStatus
@@ -91,8 +92,10 @@ import com.example.ui.theme.StarlightWhite
 @Composable
 fun HomeScreen(
     overallProgress: OverallProgressUiState,
+    dailyProgress: DailyProgress,
     updateCheck: UpdateCheckUiState,
     onContinuePlay: (Int) -> Unit,
+    onPlayDaily: () -> Unit,
     onOpenLevelSelect: (Int) -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenRelease: (String) -> Unit,
@@ -149,6 +152,10 @@ fun HomeScreen(
                             onOpenRelease = { onOpenRelease(updateCheck.releaseUrl) }
                         )
                     }
+                }
+
+                item(key = "daily_rift") {
+                    DailyRiftCard(progress = dailyProgress, onPlay = onPlayDaily)
                 }
 
                 // Section Header
@@ -262,6 +269,81 @@ fun HomeScreen(
                 updateCheck.releaseUrl?.let(onOpenRelease)
             }
         )
+    }
+}
+
+@Composable
+private fun DailyRiftCard(
+    progress: DailyProgress,
+    onPlay: () -> Unit
+) {
+    val done = progress.completedToday
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = ObsidianCard,
+        border = BorderStroke(1.dp, if (done) BeaconGold.copy(alpha = 0.6f) else RiftViolet.copy(alpha = 0.6f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onPlay)
+            .testTag("daily_rift_card")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(RiftViolet.copy(alpha = 0.55f), HazardCoral.copy(alpha = 0.35f))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (done) Icons.Rounded.Star else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = if (done) BeaconGold else StarlightWhite,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Daily Rift",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = StarlightWhite
+                )
+                Text(
+                    text = if (done) {
+                        "Cleared in ${progress.bestMovesToday} moves · ${progress.starsToday}★ · tap to improve"
+                    } else {
+                        "A fresh board for everyone, every day"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MistSlate
+                )
+            }
+            if (progress.currentStreak > 0) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "${progress.currentStreak}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BeaconGold
+                    )
+                    Text(
+                        text = if (progress.currentStreak == 1) "day" else "days",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MistSlate
+                    )
+                }
+            }
+        }
     }
 }
 

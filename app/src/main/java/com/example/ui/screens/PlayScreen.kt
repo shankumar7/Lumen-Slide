@@ -49,6 +49,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,7 +98,19 @@ fun PlayScreen(
     val level = state.level
     val accent = level.chapter.accentColor
 
+    // Game-event haptics
+    LaunchedEffect(state.hazardFlashId) {
+        if (state.hazardFlashId > 0L) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    LaunchedEffect(state.collectedKeys.size) {
+        if (state.collectedKeys.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+    LaunchedEffect(state.isSolved) {
+        if (state.isSolved) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
     fun triggerSwipe(dir: Direction) {
+        if (!state.acceptsInput) return
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         onSwipe(dir)
     }
@@ -153,7 +166,7 @@ fun PlayScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = stringResource(R.string.level_label, level.levelNumber),
+                                text = if (level.isDaily) "Daily Rift" else stringResource(R.string.level_label, level.levelNumber),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = StarlightWhite
@@ -213,7 +226,7 @@ fun PlayScreen(
                         )
 
                         // Live Star Forecast
-                        val projectedStars = level.calculateStars(maxOf(state.moves, 1))
+                        val projectedStars = state.projectedStars(maxOf(state.moves, 1))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -330,7 +343,7 @@ fun PlayScreen(
                     ActionPillButton(
                         icon = Icons.AutoMirrored.Rounded.Undo,
                         label = stringResource(R.string.undo),
-                        enabled = state.history.isNotEmpty() && state.completion == null,
+                        enabled = state.history.isNotEmpty() && state.acceptsInput,
                         tint = StarlightWhite,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -342,8 +355,12 @@ fun PlayScreen(
                     )
                     ActionPillButton(
                         icon = Icons.Rounded.Lightbulb,
-                        label = if (state.isComputingHint) "..." else stringResource(R.string.hint),
-                        enabled = !state.isComputingHint && state.completion == null,
+                        label = when {
+                            state.isComputingHint -> "..."
+                            state.hintsUsed > 0 -> "Hint ×${state.hintsUsed}"
+                            else -> stringResource(R.string.hint)
+                        },
+                        enabled = !state.isComputingHint && state.acceptsInput,
                         tint = BeaconGold,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -356,7 +373,7 @@ fun PlayScreen(
                     ActionPillButton(
                         icon = Icons.Rounded.Refresh,
                         label = stringResource(R.string.restart),
-                        enabled = state.completion == null,
+                        enabled = state.acceptsInput,
                         tint = LumenCyan,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -603,10 +620,10 @@ private fun LevelCompleteOverlay(
                 }
 
                 Text(
-                    text = if (completion.hasNextLevel) {
-                        stringResource(R.string.level_complete, completion.levelNumber)
-                    } else {
-                        stringResource(R.string.all_100_complete)
+                    text = when {
+                        completion.isDaily -> "Daily Rift cleared!"
+                        completion.hasNextLevel -> stringResource(R.string.level_complete, completion.levelNumber)
+                        else -> stringResource(R.string.all_100_complete)
                     },
                     style = MaterialTheme.typography.headlineMedium,
                     color = StarlightWhite,
@@ -619,6 +636,26 @@ private fun LevelCompleteOverlay(
                     color = MistSlate,
                     textAlign = TextAlign.Center
                 )
+
+                if (completion.hintsUsed > 0) {
+                    Text(
+                        text = "Hint used: stars capped at ${PlayUiState.MAX_STARS_WITH_HINT}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MistSlate,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                if (completion.isDaily && completion.dailyStreak > 0) {
+                    val streakUnit = if (completion.dailyStreak == 1) "day" else "days"
+                    Text(
+                        text = "Streak: ${completion.dailyStreak} $streakUnit",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = BeaconGold,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
@@ -688,7 +725,7 @@ private fun LevelCompleteOverlay(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Levels")
+                        Text(if (completion.isDaily) "Home" else "Levels")
                     }
                 }
             }

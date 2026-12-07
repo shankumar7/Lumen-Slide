@@ -99,14 +99,14 @@ object LevelGenerator {
             )
             81 -> parseAsciiLevel(
                 levelNumber = 81,
-                hint = "New tile: Avoid Crimson Laser Hazards — hitting one resets you to the start!",
+                hint = "New tile: Crimson Lasers send you back to the start. The direct line is guarded, so find the safe way round. Undo still works after a hit.",
                 rows = listOf(
-                    "S...O..X",
+                    "S.......",
+                    ".......O",
+                    ".......K",
                     "........",
-                    "........",
-                    "X.O.K...",
                     "....#...",
-                    "........",
+                    ".OXX....",
                     "........",
                     "..G..X.."
                 )
@@ -273,16 +273,68 @@ object LevelGenerator {
     }
 
     private fun generateVerifiedLevel(levelNumber: Int): PuzzleLevel {
-        val chapter = Chapter.forLevel(levelNumber)
-        val spec = specForLevel(levelNumber)
-        val rng = Random(levelNumber.toLong() * 982451653L + 271828182L)
+        return generateVerifiedLevel(
+            levelNumber = levelNumber,
+            chapter = Chapter.forLevel(levelNumber),
+            spec = specForLevel(levelNumber),
+            seed = levelNumber.toLong() * 982451653L + 271828182L,
+            hint = if (levelNumber == 100) {
+                "The Obsidian Crown: Combine stop pads, prism keys, warp portals, and hazard dodging for the ultimate victory!"
+            } else null,
+            requireMeaningfulMechanics = levelNumber >= 41
+        )
+    }
+
+    /**
+     * Builds the Daily Rift for the given local epoch day. Every player gets the same board on
+     * the same day, and the mechanic mix rotates through the week.
+     */
+    fun dailyLevel(epochDay: Long): PuzzleLevel {
+        val dayOfWeek = Math.floorMod(epochDay, 7L).toInt()
+        val spec = when (dayOfWeek) {
+            0 -> LevelSpec(7, 8, 12, 10, 3, 0, 0, 0, requireStopPadUse = true, requirePortalUse = false)
+            1 -> LevelSpec(7, 8, 12, 10, 2, 2, 0, 0, requireStopPadUse = false, requirePortalUse = false)
+            2 -> LevelSpec(8, 9, 13, 13, 2, 1, 1, 0, requireStopPadUse = false, requirePortalUse = true)
+            3 -> LevelSpec(8, 9, 13, 13, 3, 1, 1, 3, requireStopPadUse = false, requirePortalUse = false)
+            4 -> LevelSpec(8, 10, 14, 14, 2, 2, 1, 2, requireStopPadUse = false, requirePortalUse = true)
+            5 -> LevelSpec(8, 9, 13, 12, 3, 1, 0, 4, requireStopPadUse = true, requirePortalUse = false)
+            else -> LevelSpec(9, 11, 16, 16, 3, 2, 2, 4, requireStopPadUse = false, requirePortalUse = true)
+        }
+        val chapter = when {
+            spec.hazardCount > 0 -> Chapter.CRIMSON_CROWN
+            spec.portalPairs > 0 -> Chapter.VIOLET_RIFT
+            spec.keyCount > 0 -> Chapter.AMBER_SANCTUM
+            else -> Chapter.EMERALD_ANCHOR
+        }
+        val level = generateVerifiedLevel(
+            levelNumber = DAILY_LEVEL_NUMBER,
+            chapter = chapter,
+            spec = spec,
+            seed = epochDay * 1_000_003L + 7_919L,
+            hint = "Daily Rift: one fresh board for everyone today. Beat par to keep your streak glowing!",
+            requireMeaningfulMechanics = true
+        )
+        return level.copy(dailyEpochDay = epochDay)
+    }
+
+    const val DAILY_LEVEL_NUMBER = 0
+
+    private fun generateVerifiedLevel(
+        levelNumber: Int,
+        chapter: Chapter,
+        spec: LevelSpec,
+        seed: Long,
+        hint: String?,
+        requireMeaningfulMechanics: Boolean
+    ): PuzzleLevel {
+        val rng = Random(seed)
 
         var bestFallback: PuzzleLevel? = null
         var bestFallbackScore = Int.MIN_VALUE
 
-        val maxAttempts = 220
+        val maxAttempts = 260
         for (attempt in 0 until maxAttempts) {
-            val candidate = createRandomCandidate(levelNumber, chapter, spec, rng)
+            val candidate = createRandomCandidate(levelNumber, chapter, spec, rng, hint)
             val metrics = PuzzlePhysics.solveWithMetrics(candidate, maxDepth = spec.maxMoves + 4)
                 ?: continue
 
@@ -292,10 +344,12 @@ object LevelGenerator {
             val matchesStop = !spec.requireStopPadUse || metrics.usedStopPad
             val matchesPortal = !spec.requirePortalUse || metrics.usedPortal
             val inMoveBand = moveCount in spec.minMoves..spec.maxMoves
+            val keysMatter = !requireMeaningfulMechanics || keysShapeTheRoute(candidate, moveCount)
+            val hazardsMatter = !requireMeaningfulMechanics || hazardsShapeTheRoute(candidate, moveCount)
 
             val verified = candidate.copy(parMoves = moveCount)
 
-            if (inMoveBand && matchesStop && matchesPortal) {
+            if (inMoveBand && matchesStop && matchesPortal && keysMatter && hazardsMatter) {
                 return verified
             }
 
@@ -308,6 +362,8 @@ object LevelGenerator {
             val score = 100 - distanceFromBand +
                 (if (matchesStop) 15 else 0) +
                 (if (matchesPortal) 15 else 0) +
+                (if (keysMatter) 12 else 0) +
+                (if (hazardsMatter) 12 else 0) +
                 moveCount
 
             if (score > bestFallbackScore) {
@@ -321,7 +377,7 @@ object LevelGenerator {
         // Guaranteed emergency fallback (always solvable, deterministic)
         return parseAsciiLevel(
             levelNumber = levelNumber,
-            hint = null,
+            hint = hint,
             rows = listOf(
                 "S...#",
                 "..#..",
@@ -329,14 +385,41 @@ object LevelGenerator {
                 ".#...",
                 "...G#"
             )
+        ).copy(chapter = chapter)
+    }
+
+    /**
+     * Prism keys only count as a real puzzle element when collecting them forces a longer route
+     * than simply heading for the beacon.
+     */
+    private fun keysShapeTheRoute(level: PuzzleLevel, optimalMoves: Int): Boolean {
+        if (level.keys.isEmpty()) return true
+        val keyless = level.copy(
+            grid = level.grid.map { row -> row.map { if (it == TileType.KEY) TileType.EMPTY else it } },
+            keys = emptyList()
         )
+        val direct = PuzzlePhysics.solveOptimal(keyless, maxDepth = optimalMoves) ?: return true
+        return direct.size < optimalMoves
+    }
+
+    /**
+     * Lasers only count as a real threat when ignoring them would offer a shorter (fatal) route.
+     */
+    private fun hazardsShapeTheRoute(level: PuzzleLevel, optimalMoves: Int): Boolean {
+        if (level.grid.none { row -> TileType.HAZARD in row }) return true
+        val safe = level.copy(
+            grid = level.grid.map { row -> row.map { if (it == TileType.HAZARD) TileType.EMPTY else it } }
+        )
+        val reckless = PuzzlePhysics.solveOptimal(safe, maxDepth = optimalMoves) ?: return true
+        return reckless.size < optimalMoves
     }
 
     private fun createRandomCandidate(
         levelNumber: Int,
         chapter: Chapter,
         spec: LevelSpec,
-        rng: Random
+        rng: Random,
+        hint: String?
     ): PuzzleLevel {
         val size = spec.size
         val grid = Array(size) { Array(size) { TileType.EMPTY } }
@@ -414,10 +497,6 @@ object LevelGenerator {
                 placedHazards++
             }
         }
-
-        val hint = if (levelNumber == 100) {
-            "The Obsidian Crown: Combine stop pads, prism keys, warp portals, and hazard dodging for the ultimate victory!"
-        } else null
 
         return PuzzleLevel(
             levelNumber = levelNumber,

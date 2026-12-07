@@ -11,7 +11,11 @@ An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Gu
 - 100 levels across five chapters, with boards that grow from 5×5 to 9×9.
 - Five puzzle mechanics: walls, stop pads, keys, portals, and laser hazards.
 - Offline progress tracking with best moves and up to three stars per level.
-- Hints computed from the current board state, plus undo and restart controls.
+- Haptic feedback for slides, key pickups, laser hits and level clears.
+- Daily Rift: a new seeded board every day, with a mechanic mix that rotates through the week and a streak counter.
+- Hints computed from the current board state, plus undo and restart controls. A hint caps that run at two stars.
+- Laser hits send the crystal back to the start but cost one move and can be undone.
+- From Amber Sanctum on, every generated level is checked so that its keys and lasers actually change the best route.
 - Swipe input and directional buttons.
 - Automatic release checks on launch with a manual check and release link in the home screen.
 

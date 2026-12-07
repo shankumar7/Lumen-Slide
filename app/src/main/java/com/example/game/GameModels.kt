@@ -105,8 +105,12 @@ data class PuzzleLevel(
     val portalAPair: Pair<GridPos, GridPos>? = null,
     val portalBPair: Pair<GridPos, GridPos>? = null,
     val parMoves: Int,
-    val mechanicHint: String? = null
+    val mechanicHint: String? = null,
+    /** Local epoch day this board was generated for, or null for a campaign level. */
+    val dailyEpochDay: Long? = null
 ) {
+    val isDaily: Boolean get() = dailyEpochDay != null
+
     fun tileAt(row: Int, col: Int): TileType = grid[row][col]
     fun tileAt(pos: GridPos): TileType = grid[pos.row][pos.col]
     fun inBounds(row: Int, col: Int): Boolean = row in 0 until rows && col in 0 until cols

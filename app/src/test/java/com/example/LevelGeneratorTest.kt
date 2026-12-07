@@ -2,7 +2,9 @@ package com.example
 
 import com.example.game.Chapter
 import com.example.game.LevelGenerator
+import com.example.game.PuzzleLevel
 import com.example.game.PuzzlePhysics
+import com.example.game.TileType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -58,4 +60,49 @@ class LevelGeneratorTest {
             ch5Avg > ch3Avg
         )
     }
+
+    @Test
+    fun keysAndHazardsChangeTheOptimalRouteFromChapter3On() {
+        val weakLevels = mutableListOf<String>()
+        for (levelNum in 41..Chapter.TOTAL_LEVELS) {
+            val level = LevelGenerator.getLevel(levelNum)
+            if (level.keys.isNotEmpty()) {
+                val keyless = level.copy(
+                    grid = level.grid.map { r -> r.map { if (it == TileType.KEY) TileType.EMPTY else it } },
+                    keys = emptyList()
+                )
+                val direct = PuzzlePhysics.solveOptimal(keyless, maxDepth = level.parMoves)
+                if (direct != null && direct.size >= level.parMoves) weakLevels += "$levelNum keys"
+            }
+            if (level.grid.any { TileType.HAZARD in it }) {
+                val safe = level.copy(
+                    grid = level.grid.map { r -> r.map { if (it == TileType.HAZARD) TileType.EMPTY else it } }
+                )
+                val reckless = PuzzlePhysics.solveOptimal(safe, maxDepth = level.parMoves)
+                if (reckless != null && reckless.size >= level.parMoves) weakLevels += "$levelNum hazards"
+            }
+        }
+        assertTrue("Decorative mechanics found in: $weakLevels", weakLevels.isEmpty())
+    }
+
+    @Test
+    fun dailyLevelsAreDeterministicAndSolvable() {
+        val firstDay = 20_000L
+        for (day in firstDay until firstDay + 28) {
+            val level = LevelGenerator.dailyLevel(day)
+            assertEquals(day, level.dailyEpochDay)
+            assertTrue(level.isDaily)
+            assertEquals(LevelGenerator.DAILY_LEVEL_NUMBER, level.levelNumber)
+            val solution = PuzzlePhysics.solveOptimal(level, maxDepth = 24)
+            assertNotNull("Daily level for day $day must be solvable", solution)
+            assertEquals("Daily par for day $day", solution!!.size, level.parMoves)
+            assertTrue("Daily level for day $day should be a real puzzle", level.parMoves >= 6)
+            assertEquals(level.grid, LevelGenerator.dailyLevel(day).grid)
+        }
+        val boards: Set<List<List<TileType>>> = (firstDay until firstDay + 7).map { LevelGenerator.dailyLevel(it).grid }.toSet()
+        assertEquals("Each day of the week should have a distinct board", 7, boards.size)
+    }
+
+    @Suppress("unused")
+    private fun describe(level: PuzzleLevel) = "L${level.levelNumber} par=${level.parMoves}"
 }

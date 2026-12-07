@@ -10,7 +10,10 @@ sealed interface ReleaseCheckResult {
     data class UpdateAvailable(
         val version: String,
         val releaseUrl: String,
-        val releaseNotes: String?
+        val releaseNotes: String?,
+        /** Direct download URL of the release's APK, or null if the release has none. */
+        val apkUrl: String?,
+        val apkSizeBytes: Long?
     ) : ReleaseCheckResult
 
     data class UpToDate(val latestVersion: String) : ReleaseCheckResult
@@ -50,10 +53,13 @@ class GitHubReleaseUpdateChecker {
                 throw IllegalStateException("The release URL is outside the Lumen Slide repository")
             }
             if (compareVersions(latestVersion, currentVersion) > 0) {
+                val apk = findApkAsset(release)
                 ReleaseCheckResult.UpdateAvailable(
                     version = latestVersion,
                     releaseUrl = releaseUrl,
-                    releaseNotes = release.optString("body").takeIf(String::isNotBlank)
+                    releaseNotes = release.optString("body").takeIf(String::isNotBlank),
+                    apkUrl = apk?.first,
+                    apkSizeBytes = apk?.second
                 )
             } else {
                 ReleaseCheckResult.UpToDate(latestVersion)
@@ -61,6 +67,21 @@ class GitHubReleaseUpdateChecker {
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** Returns the download URL and size of the first .apk asset hosted in this repository. */
+    private fun findApkAsset(release: JSONObject): Pair<String, Long?>? {
+        val assets = release.optJSONArray("assets") ?: return null
+        for (index in 0 until assets.length()) {
+            val asset = assets.optJSONObject(index) ?: continue
+            val name = asset.optString("name")
+            val url = asset.optString("browser_download_url").trim()
+            if (name.endsWith(".apk", ignoreCase = true) && url.startsWith(ASSET_DOWNLOAD_PREFIX)) {
+                val size = asset.optLong("size", -1L).takeIf { it > 0 }
+                return url to size
+            }
+        }
+        return null
     }
 
     private fun compareVersions(left: String, right: String): Int {
@@ -88,5 +109,7 @@ class GitHubReleaseUpdateChecker {
             "https://api.github.com/repos/shankumar7/Lumen-Slide/releases/latest"
         const val RELEASE_PAGE_PREFIX =
             "https://github.com/shankumar7/Lumen-Slide/releases/tag/"
+        const val ASSET_DOWNLOAD_PREFIX =
+            "https://github.com/shankumar7/Lumen-Slide/releases/download/"
     }
 }

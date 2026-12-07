@@ -9,6 +9,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -28,27 +29,35 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LevelSelectScreen
 import com.example.ui.screens.PlayScreen
 import com.example.ui.theme.LumenSlideTheme
+import com.example.updates.ApkInstaller
+import com.example.updates.HttpApkDownloader
+import com.example.updates.UpdateDownloader
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Bar icons follow the light or dark theme.
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
         val database = GameDatabase.getInstance(applicationContext)
         val repository = ProgressRepository(database.levelProgressDao())
         val dailyRepository = DailyRepository(applicationContext)
+        val updateDownloader = HttpApkDownloader(applicationContext)
 
         setContent {
             LumenSlideTheme {
                 LumenSlideApp(
                     repository = repository,
                     dailyRepository = dailyRepository,
+                    updateDownloader = updateDownloader,
                     onOpenRelease = { url ->
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    }
+                    },
+                    onInstallUpdate = { path -> ApkInstaller.install(this, File(path)) }
                 )
             }
         }
@@ -59,9 +68,13 @@ class MainActivity : ComponentActivity() {
 fun LumenSlideApp(
     repository: ProgressRepository,
     dailyRepository: DailyRepository,
-    onOpenRelease: (String) -> Unit
+    updateDownloader: UpdateDownloader,
+    onOpenRelease: (String) -> Unit,
+    onInstallUpdate: (String) -> Unit
 ) {
-    val factory = remember(repository, dailyRepository) { GameViewModel.Factory(repository, dailyRepository) }
+    val factory = remember(repository, dailyRepository, updateDownloader) {
+        GameViewModel.Factory(repository, dailyRepository, updateDownloader)
+    }
     val viewModel: GameViewModel = viewModel(factory = factory)
 
     val screen by viewModel.screen.collectAsStateWithLifecycle()
@@ -72,7 +85,9 @@ fun LumenSlideApp(
 
     AnimatedContent(
         targetState = screen,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        transitionSpec = {
+            fadeIn(tween(durationMillis = 210, delayMillis = 90)) togetherWith fadeOut(tween(durationMillis = 90))
+        },
         label = "screen_transition"
     ) { target ->
         when (target) {
@@ -87,6 +102,8 @@ fun LumenSlideApp(
                     onPlayDaily = { viewModel.startDaily() },
                     onOpenLevelSelect = { chapterIdx -> viewModel.openLevelSelect(chapterIdx) },
                     onCheckForUpdates = { viewModel.checkForUpdates() },
+                    onDownloadUpdate = { viewModel.downloadUpdate() },
+                    onInstallUpdate = onInstallUpdate,
                     onOpenRelease = onOpenRelease,
                     onResetProgress = { viewModel.resetAllProgress() }
                 )

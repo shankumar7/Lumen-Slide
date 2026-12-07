@@ -1,11 +1,11 @@
 package com.example.game
 
 import androidx.compose.ui.graphics.Color
-import com.example.ui.theme.AnchorEmerald
-import com.example.ui.theme.BeaconGold
-import com.example.ui.theme.HazardCoral
-import com.example.ui.theme.LumenCyan
-import com.example.ui.theme.RiftViolet
+import com.example.ui.theme.ChapterAmber
+import com.example.ui.theme.ChapterCopper
+import com.example.ui.theme.ChapterCrimson
+import com.example.ui.theme.ChapterEmerald
+import com.example.ui.theme.ChapterGranite
 
 enum class Direction(val dr: Int, val dc: Int, val label: String) {
     UP(-1, 0, "Up"),
@@ -39,47 +39,47 @@ enum class Chapter(
     DAWN_COURTYARD(
         index = 0,
         title = "Dawn Courtyard",
-        subtitle = "Master momentum & walls",
-        mechanicTag = "Pure Slide",
+        subtitle = "Slide until something stops you",
+        mechanicTag = "Walls",
         startLevel = 1,
         endLevel = 20,
-        accentColor = LumenCyan
+        accentColor = ChapterGranite
     ),
     EMERALD_ANCHOR(
         index = 1,
         title = "Emerald Anchor",
-        subtitle = "Stop mid-flight on anchor pads",
-        mechanicTag = "+ Stop Pads",
+        subtitle = "Stop pads catch the stone mid-slide",
+        mechanicTag = "Stop pads",
         startLevel = 21,
         endLevel = 40,
-        accentColor = AnchorEmerald
+        accentColor = ChapterEmerald
     ),
     AMBER_SANCTUM(
         index = 2,
         title = "Amber Sanctum",
-        subtitle = "Collect prism keys to unlock exit",
-        mechanicTag = "+ Prism Keys",
+        subtitle = "Collect every key to light the house",
+        mechanicTag = "Prism keys",
         startLevel = 41,
         endLevel = 60,
-        accentColor = BeaconGold
+        accentColor = ChapterAmber
     ),
-    VIOLET_RIFT(
+    COPPER_RIFT(
         index = 3,
-        title = "Violet Rift",
-        subtitle = "Warp through paired portals",
-        mechanicTag = "+ Warp Portals",
+        title = "Copper Rift",
+        subtitle = "Portals send the stone to their twin",
+        mechanicTag = "Warp portals",
         startLevel = 61,
         endLevel = 80,
-        accentColor = RiftViolet
+        accentColor = ChapterCopper
     ),
     CRIMSON_CROWN(
         index = 4,
         title = "Crimson Crown",
-        subtitle = "Dodge lasers & master every tile",
-        mechanicTag = "+ Laser Hazards",
+        subtitle = "Lasers send you back to the start",
+        mechanicTag = "Lasers",
         startLevel = 81,
         endLevel = 100,
-        accentColor = HazardCoral
+        accentColor = ChapterCrimson
     );
 
     companion object {

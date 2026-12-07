@@ -17,7 +17,8 @@ An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Gu
 - Laser hits send the crystal back to the start but cost one move and can be undone.
 - From Amber Sanctum on, every generated level is checked so that its keys and lasers actually change the best route.
 - Swipe input and directional buttons.
-- Automatic release checks on launch with a manual check and release link in the home screen.
+- Checks GitHub Releases on launch and from the home screen menu, then downloads the new APK and hands it to Android's installer.
+- Light and dark themes that follow the system setting. The design system is documented in `DESIGN.md`, the product brief in `PRODUCT.md`.
 
 ## Chapters
 
@@ -26,7 +27,7 @@ An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Gu
 | Dawn Courtyard | 1–20 | Sliding and walls |
 | Emerald Anchor | 21–40 | Stop pads |
 | Amber Sanctum | 41–60 | Prism keys |
-| Violet Rift | 61–80 | Warp portals |
+| Copper Rift | 61–80 | Warp portals |
 | Crimson Crown | 81–100 | Laser hazards |
 
 ## Build
@@ -39,7 +40,13 @@ Open the project in Android Studio, or build a debug APK from the repository roo
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-Update checks use GitHub's latest-release API and require the repository's release feed to be public. If the feed cannot be reached, the game remains playable and the check can be retried from the home screen.
+Update checks use GitHub's latest-release API and require the repository and its releases to be public. If the feed cannot be reached, the game remains playable and the check can be retried from the home screen.
+
+## Releases
+
+Pushing a tag such as `v1.2.0` runs `.github/workflows/release.yml`. It runs the engine and ViewModel tests, builds a release APK signed with the project's release key, and publishes it to GitHub Releases as `LumenSlide-v1.2.0.apk`, using `release-notes/v1.2.0.md` as the notes when that file exists. The tag must match `versionName` in `app/build.gradle.kts`; raise `versionCode` as well for every release.
+
+The workflow needs three repository secrets: `KEYSTORE_BASE64` (the base64-encoded keystore, key alias `upload`), `STORE_PASSWORD` and `KEY_PASSWORD`. Keep a private backup of the keystore: Android only installs an update over an existing install when both are signed with the same key.
 
 ## Stack
 

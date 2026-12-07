@@ -28,7 +28,7 @@ object LevelGenerator {
         return when (levelNumber) {
             1 -> parseAsciiLevel(
                 levelNumber = 1,
-                hint = "Swipe or tap arrows to slide until you hit a wall. Reach the golden beacon!",
+                hint = "Swipe the board or use the arrows. The stone slides until something stops it. Reach the house.",
                 rows = listOf(
                     ".....",
                     ".S..#",
@@ -39,7 +39,7 @@ object LevelGenerator {
             )
             2 -> parseAsciiLevel(
                 levelNumber = 2,
-                hint = "Use obsidian walls as corner stops to line up with the beacon.",
+                hint = "Use the granite walls as stops to line up with the house.",
                 rows = listOf(
                     "S..#.",
                     "#....",
@@ -50,7 +50,7 @@ object LevelGenerator {
             )
             3 -> parseAsciiLevel(
                 levelNumber = 3,
-                hint = "Finish within Par moves to earn all 3 golden stars.",
+                hint = "Finish in par moves or fewer for three stars.",
                 rows = listOf(
                     "S...#",
                     ".....",
@@ -61,7 +61,7 @@ object LevelGenerator {
             )
             21 -> parseAsciiLevel(
                 levelNumber = 21,
-                hint = "New tile: Emerald Stop Pads catch your puck mid-slide so you can turn in open space!",
+                hint = "New tile: stop pads catch the stone mid-slide so you can turn in open ice.",
                 rows = listOf(
                     "S.....",
                     "......",
@@ -73,7 +73,7 @@ object LevelGenerator {
             )
             41 -> parseAsciiLevel(
                 levelNumber = 41,
-                hint = "New tile: Collect all golden Prism Keys to unlock the Goal Beacon.",
+                hint = "New tile: collect every prism key to light up the house.",
                 rows = listOf(
                     "S.....#",
                     ".......",
@@ -86,7 +86,7 @@ object LevelGenerator {
             )
             61 -> parseAsciiLevel(
                 levelNumber = 61,
-                hint = "New tile: Violet Warp Portals teleport your puck while keeping its sliding momentum!",
+                hint = "New tile: Warp portals come in pairs. Slide into one and the stone leaves its twin at the same speed.",
                 rows = listOf(
                     "S..A...",
                     ".......",
@@ -99,7 +99,7 @@ object LevelGenerator {
             )
             81 -> parseAsciiLevel(
                 levelNumber = 81,
-                hint = "New tile: Crimson Lasers send you back to the start. The direct line is guarded, so find the safe way round. Undo still works after a hit.",
+                hint = "New tile: lasers send the stone back to the start. The direct line is guarded, so find the safe way round. Undo still works after a hit.",
                 rows = listOf(
                     "S.......",
                     ".......O",
@@ -279,7 +279,7 @@ object LevelGenerator {
             spec = specForLevel(levelNumber),
             seed = levelNumber.toLong() * 982451653L + 271828182L,
             hint = if (levelNumber == 100) {
-                "The Obsidian Crown: Combine stop pads, prism keys, warp portals, and hazard dodging for the ultimate victory!"
+                "The final board: stop pads, prism keys, portals and lasers all at once."
             } else null,
             requireMeaningfulMechanics = levelNumber >= 41
         )
@@ -302,7 +302,7 @@ object LevelGenerator {
         }
         val chapter = when {
             spec.hazardCount > 0 -> Chapter.CRIMSON_CROWN
-            spec.portalPairs > 0 -> Chapter.VIOLET_RIFT
+            spec.portalPairs > 0 -> Chapter.COPPER_RIFT
             spec.keyCount > 0 -> Chapter.AMBER_SANCTUM
             else -> Chapter.EMERALD_ANCHOR
         }
@@ -311,7 +311,7 @@ object LevelGenerator {
             chapter = chapter,
             spec = spec,
             seed = epochDay * 1_000_003L + 7_919L,
-            hint = "Daily Rift: one fresh board for everyone today. Beat par to keep your streak glowing!",
+            hint = "Daily Rift: one new board for everyone today. Clear it to keep your streak going.",
             requireMeaningfulMechanics = true
         )
         return level.copy(dailyEpochDay = epochDay)

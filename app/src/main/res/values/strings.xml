@@ -1,41 +1,104 @@
 <resources>
     <string name="app_name">Lumen Slide</string>
-    <string name="tagline">A little light. A lot of momentum.</string>
-    <string name="continue_level">Play Level %1$d</string>
-    <string name="play_again_master">Replay Level 100</string>
-    <string name="all_levels">All 100 Levels</string>
-    <string name="how_to_play">How to Play</string>
-    <string name="reset_progress">Reset Progress</string>
+
+    <!-- Home -->
+    <string name="play">Play</string>
+    <string name="play_again_master">Play level 100</string>
+    <string name="all_levels">All levels</string>
+    <string name="all_cleared_title">All 100 cleared</string>
+    <string name="all_cleared_body">Replay any board to chase three stars</string>
+    <string name="chapters_heading">Chapters</string>
+    <string name="levels_completed_format">%1$d of 100 cleared</string>
+    <string name="stars_earned_format">%1$d of 300</string>
+    <string name="chapter_row_detail">Levels %1$d–%2$d · %3$s</string>
+    <string name="chapter_cleared_short">%1$d/%2$d</string>
+    <string name="locked">Locked</string>
+    <string name="more_options">More options</string>
+    <string name="how_to_play">How to play</string>
+    <string name="how_to_play_intro">Swipe the board or tap an arrow. The stone slides until something stops it. Get it into the house.</string>
+    <string name="how_to_play_stars">Clear a level in par moves for three stars, within two over par for two. A hint caps that level at two stars.</string>
+    <string name="legend_stone">Your stone</string>
+    <string name="legend_house">The house. Grey rings mean keys are still missing.</string>
+    <string name="legend_wall">Granite wall: stops the stone</string>
+    <string name="legend_stop_pad">Stop pad: catches the stone mid-slide</string>
+    <string name="legend_key">Prism key: collect every one</string>
+    <string name="legend_portal">Portals: enter one, leave its twin</string>
+    <string name="legend_laser">Laser: sends you back to the start</string>
+    <string name="reset_progress">Reset progress</string>
     <string name="reset_progress_title">Reset all progress?</string>
-    <string name="reset_progress_body">This will clear your completed levels and star ratings across all 100 levels.</string>
+    <string name="reset_progress_body">This clears every cleared level, star and best score, and your Daily Rift streak. It can\'t be undone.</string>
     <string name="cancel">Cancel</string>
     <string name="confirm_reset">Reset</string>
-    <string name="chapters_heading">Explore the chapters</string>
-    <string name="levels_completed_format">%1$d / 100 Levels</string>
-    <string name="stars_earned_format">%1$d / 300</string>
-    <string name="chapter_levels_range">Levels %1$d–%2$d</string>
+    <string name="close">Done</string>
+    <string name="not_now">Not now</string>
+    <string name="try_again">Try again</string>
+
+    <!-- Daily Rift -->
+    <string name="daily_rift">Daily Rift</string>
+    <string name="daily_pitch">Today\'s board. The same one for every player.</string>
+    <string name="daily_done">Cleared in %1$d moves · %2$d★ · play again to improve</string>
+    <string name="daily_cleared">Daily Rift cleared</string>
+    <string name="streak_unit_one">day</string>
+    <string name="streak_unit_many">days</string>
+    <string name="streak_one_day">1-day streak</string>
+    <string name="streak_days">%1$d-day streak</string>
+    <string name="home">Home</string>
+
+    <!-- Updates -->
+    <string name="check_for_updates">Check for updates</string>
+    <string name="update_checking">Checking for updates</string>
+    <string name="update_checking_body">Looking for a newer release…</string>
+    <string name="update_up_to_date">You\'re up to date</string>
+    <string name="update_up_to_date_body">Lumen Slide %1$s is the latest version.</string>
+    <string name="update_check_failed">Couldn\'t check for updates</string>
+    <string name="update_check_failed_body">The release page couldn\'t be reached. Check your connection and try again. The game works offline either way.</string>
+    <string name="update_ready_title">Version %1$s is available</string>
+    <string name="update_card_body">Download it now. Your progress stays.</string>
+    <string name="update_view">View</string>
+    <string name="update_versions">You have %1$s. The new version is %2$s.</string>
+    <string name="update_size">%1$.1f MB download</string>
+    <string name="update_download">Download</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_download_percent">%1$d%% downloaded</string>
+    <string name="update_downloaded">Downloaded. Tap to install.</string>
+    <string name="update_install">Install</string>
+    <string name="update_install_body">Android will ask you to confirm the install. If it asks you to allow installs from Lumen Slide, allow it, come back, and tap Install again.</string>
+    <string name="update_download_failed">The download didn\'t finish. Check your connection and try again.</string>
+    <string name="update_download_failed_short">Download failed. Tap to retry.</string>
+    <string name="update_open_release">Open release page</string>
+
+    <!-- Level select -->
+    <string name="level_select_title">Levels</string>
+    <string name="free_play">Free play (unlock all)</string>
+    <string name="chapter_progress">%1$d of %2$d cleared · %3$d of %4$d stars</string>
     <string name="level_label">Level %1$d</string>
+    <string name="level_locked_desc">Level %1$d, locked</string>
+    <string name="level_cleared_desc">Level %1$d, %2$d stars, best %3$d moves</string>
+
+    <!-- Play -->
     <string name="moves_label">MOVES</string>
     <string name="par_label">PAR</string>
     <string name="best_label">BEST</string>
+    <string name="stars_label">STARS</string>
     <string name="undo">Undo</string>
     <string name="hint">Hint</string>
+    <string name="hint_thinking">Thinking</string>
+    <string name="hint_count">Hint (%1$d)</string>
     <string name="restart">Restart</string>
-    <string name="level_complete">Level %1$d Cleared!</string>
-    <string name="all_100_complete">All 100 Levels Mastered!</string>
-    <string name="new_best_badge">NEW BEST</string>
-    <string name="next_level">Next Level</string>
-    <string name="replay">Replay</string>
-    <string name="level_select_title">Select Level</string>
-    <string name="swipe_hint">Swipe anywhere on the board or tap arrows to slide</string>
-    <string name="hint_undo_message">Try Undo or Restart — optimal route is back a step!</string>
-    <string name="hint_direction_message">Optimal slide: %1$s</string>
-    <string name="hazard_hit_message">Laser hit! Reset to start.</string>
-    <string name="keys_remaining_format">Keys: %1$d / %2$d</string>
-    <string name="back_content_desc">Navigate back</string>
+    <string name="keys_count">%1$d/%2$d</string>
+    <string name="swipe_hint">Swipe the board or tap an arrow to slide.</string>
+    <string name="back_content_desc">Back</string>
     <string name="move_up_desc">Slide up</string>
     <string name="move_down_desc">Slide down</string>
     <string name="move_left_desc">Slide left</string>
     <string name="move_right_desc">Slide right</string>
-    <string name="close">Got it</string>
+
+    <!-- Result -->
+    <string name="level_complete">Level %1$d cleared</string>
+    <string name="all_100_complete">All 100 levels cleared</string>
+    <string name="result_moves">%1$d moves · par %2$d</string>
+    <string name="new_best_badge">New best</string>
+    <string name="hint_capped">Hint used, so this level is capped at %1$d stars.</string>
+    <string name="next_level_number">Next: level %1$d</string>
+    <string name="replay">Replay</string>
 </resources>

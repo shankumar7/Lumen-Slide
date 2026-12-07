@@ -16,6 +16,7 @@ import com.example.game.LevelGenerator
 import com.example.game.PuzzleLevel
 import com.example.game.PuzzlePhysics
 import com.example.updates.GitHubReleaseUpdateChecker
+import com.example.updates.UpdateDownloader
 import com.example.updates.ReleaseCheckResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,19 +94,36 @@ data class OverallProgressUiState(
     val freePlayUnlocked: Boolean = false
 )
 
-enum class UpdateCheckStatus { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, FAILED }
+enum class UpdateCheckStatus {
+    IDLE, CHECKING, UP_TO_DATE, AVAILABLE, FAILED, DOWNLOADING, READY_TO_INSTALL, DOWNLOAD_FAILED
+}
 
 data class UpdateCheckUiState(
     val status: UpdateCheckStatus = UpdateCheckStatus.IDLE,
     val currentVersion: String = BuildConfig.VERSION_NAME,
     val latestVersion: String? = null,
     val releaseUrl: String? = null,
-    val releaseNotes: String? = null
-)
+    val releaseNotes: String? = null,
+    val apkUrl: String? = null,
+    val apkSizeBytes: Long? = null,
+    /** 0..1 while downloading with a known size, null when the size is unknown. */
+    val downloadProgress: Float? = null,
+    val downloadedApkPath: String? = null
+) {
+    /** True when a newer release exists, whatever stage its download is at. */
+    val hasUpdate: Boolean
+        get() = status == UpdateCheckStatus.AVAILABLE ||
+            status == UpdateCheckStatus.DOWNLOADING ||
+            status == UpdateCheckStatus.READY_TO_INSTALL ||
+            status == UpdateCheckStatus.DOWNLOAD_FAILED
+
+    val canDownloadInApp: Boolean get() = apkUrl != null
+}
 
 class GameViewModel(
     private val progressRepository: ProgressRepository,
     private val dailyRepository: DailyRepository,
+    private val updateDownloader: UpdateDownloader? = null,
     private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
 ) : ViewModel() {
 
@@ -150,7 +168,11 @@ class GameViewModel(
     }
 
     fun checkForUpdates() {
-        if (_updateCheck.value.status == UpdateCheckStatus.CHECKING) return
+        val status = _updateCheck.value.status
+        if (status == UpdateCheckStatus.CHECKING ||
+            status == UpdateCheckStatus.DOWNLOADING ||
+            status == UpdateCheckStatus.READY_TO_INSTALL
+        ) return
         _updateCheck.update { it.copy(status = UpdateCheckStatus.CHECKING) }
         viewModelScope.launch {
             _updateCheck.value = try {
@@ -159,7 +181,9 @@ class GameViewModel(
                         status = UpdateCheckStatus.AVAILABLE,
                         latestVersion = result.version,
                         releaseUrl = result.releaseUrl,
-                        releaseNotes = result.releaseNotes
+                        releaseNotes = result.releaseNotes,
+                        apkUrl = result.apkUrl,
+                        apkSizeBytes = result.apkSizeBytes
                     )
                     is ReleaseCheckResult.UpToDate -> UpdateCheckUiState(
                         status = UpdateCheckStatus.UP_TO_DATE,
@@ -170,6 +194,44 @@ class GameViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 UpdateCheckUiState(status = UpdateCheckStatus.FAILED)
+            }
+        }
+    }
+
+    /** Downloads the newer release's APK; the UI then hands the file to Android's installer. */
+    fun downloadUpdate() {
+        val current = _updateCheck.value
+        val downloader = updateDownloader ?: return
+        val url = current.apkUrl ?: return
+        val version = current.latestVersion ?: return
+        if (current.status != UpdateCheckStatus.AVAILABLE &&
+            current.status != UpdateCheckStatus.DOWNLOAD_FAILED
+        ) return
+
+        _updateCheck.update { it.copy(status = UpdateCheckStatus.DOWNLOADING, downloadProgress = 0f) }
+        viewModelScope.launch {
+            try {
+                val file = downloader.download(url, version) { progress ->
+                    _updateCheck.update { state ->
+                        if (state.status == UpdateCheckStatus.DOWNLOADING) {
+                            state.copy(downloadProgress = progress)
+                        } else state
+                    }
+                }
+                _updateCheck.update {
+                    it.copy(
+                        status = UpdateCheckStatus.READY_TO_INSTALL,
+                        downloadProgress = 1f,
+                        downloadedApkPath = file.absolutePath
+                    )
+                }
+            } catch (cancellation: CancellationException) {
+                _updateCheck.update { it.copy(status = UpdateCheckStatus.AVAILABLE, downloadProgress = null) }
+                throw cancellation
+            } catch (_: Exception) {
+                _updateCheck.update {
+                    it.copy(status = UpdateCheckStatus.DOWNLOAD_FAILED, downloadProgress = null)
+                }
             }
         }
     }
@@ -260,7 +322,7 @@ class GameViewModel(
                     lastTrailSegments = result.pathSegments,
                     slideEventId = state.slideEventId + 1L,
                     hintDirection = null,
-                    statusMessage = "Laser hit! Back to start. Tap Undo to rewind that slide.",
+                    statusMessage = "Laser hit. Back to the start. Undo rewinds that slide.",
                     isHazardAlert = true,
                     hazardFlashId = state.hazardFlashId + 1L
                 )
@@ -413,14 +475,14 @@ class GameViewModel(
                             hintDirection = dir,
                             hintsUsed = state.hintsUsed + 1,
                             isHazardAlert = false,
-                            statusMessage = "Hint: slide ${dir.label}. Hints cap this run at 2 stars."
+                            statusMessage = "Hint: slide ${dir.label.lowercase()}. Hints cap this level at 2 stars."
                         )
                     } else {
                         state.copy(
                             isComputingHint = false,
                             hintDirection = null,
                             isHazardAlert = true,
-                            statusMessage = "Try Undo or Restart — optimal route is back a step!"
+                            statusMessage = "No route from here. Undo or restart."
                         )
                     }
                 }
@@ -447,12 +509,13 @@ class GameViewModel(
     class Factory(
         private val repository: ProgressRepository,
         private val dailyRepository: DailyRepository,
+        private val updateDownloader: UpdateDownloader? = null,
         private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(GameViewModel::class.java)) {
-                return GameViewModel(repository, dailyRepository, releaseUpdateChecker) as T
+                return GameViewModel(repository, dailyRepository, updateDownloader, releaseUpdateChecker) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

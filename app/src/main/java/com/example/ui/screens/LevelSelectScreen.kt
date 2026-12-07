@@ -226,7 +226,7 @@ private fun LevelCell(
         isNext -> colors.primaryContainer
         record != null -> colors.surfaceContainerHigh
         unlocked -> colors.surfaceContainerLow
-        else -> colors.surfaceContainerLowest
+        else -> colors.surfaceContainer.copy(alpha = 0.55f)
     }
     val content = when {
         isNext -> colors.onPrimaryContainer

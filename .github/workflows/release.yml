@@ -1,0 +1,108 @@
+name: Release APK
+
+# Builds a signed release APK and publishes it on GitHub Releases.
+# Runs when a version tag such as v1.2.0 is pushed, or manually from the Actions tab.
+# The tag must match versionName in app/build.gradle.kts, because the in-app update
+# check compares the two.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   KEYSTORE_BASE64  base64 of the release keystore (alias "upload")
+#   STORE_PASSWORD   keystore password
+#   KEY_PASSWORD     key password
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (for example v1.2.0). Must match versionName."
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-36.1" "build-tools;36.0.0" \
+            || sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the tag matches versionName
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          if [ "v$version" != "$RELEASE_TAG" ]; then
+            echo "::error::Tag $RELEASE_TAG does not match versionName $version in app/build.gradle.kts"
+            exit 1
+          fi
+
+      - name: Restore the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add the KEYSTORE_BASE64, STORE_PASSWORD and KEY_PASSWORD repository secrets, then re-run this workflow."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Create the debug keystore used by debug and test builds
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Run engine and ViewModel tests
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.LevelGeneratorTest' --tests 'com.example.GameViewModelTest' --stacktrace
+
+      - name: Build signed release APK
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="LumenSlide-${RELEASE_TAG}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          notes="release-notes/${RELEASE_TAG}.md"
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$apk" --clobber
+          elif [ -f "$notes" ]; then
+            gh release create "$RELEASE_TAG" "$apk" --title "Lumen Slide ${RELEASE_TAG#v}" --notes-file "$notes" --verify-tag
+          else
+            gh release create "$RELEASE_TAG" "$apk" --title "Lumen Slide ${RELEASE_TAG#v}" --generate-notes --verify-tag
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LumenSlide-${{ env.RELEASE_TAG }}
+          path: LumenSlide-*.apk

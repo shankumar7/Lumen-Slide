@@ -66,7 +66,7 @@ data class PlayUiState(
     val isHazardAlert: Boolean = false,
     val hazardFlashId: Long = 0L,
     val isComputingHint: Boolean = false,
-    /** Number of hints taken this attempt; any hint caps the result at 2 stars. */
+    /** Hints taken since this level was opened (restarts included); any hint caps the result at 2 stars. */
     val hintsUsed: Int = 0,
     /** Set the moment the puck reaches an unlocked beacon, before the result is saved. */
     val isSolved: Boolean = false,
@@ -365,7 +365,9 @@ class GameViewModel(
             level = current.level,
             puckPos = current.level.start,
             statusMessage = current.level.mechanicHint,
-            slideEventId = current.slideEventId + 1L
+            slideEventId = current.slideEventId + 1L,
+            // A restart keeps the hint penalty so a revealed route can't be replayed for 3 stars.
+            hintsUsed = current.hintsUsed
         )
     }
 

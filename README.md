@@ -1,10 +1,16 @@
 # Lumen Slide
 
-An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Guide a crystal across 100 frictionless mazes, collect keys, use portals and stop pads, and reach each level's beacon in as few moves as possible.
+An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Slide a curling stone across 100 ice boards, collect keys, use portals and stop pads, and stop it in the house in as few moves as possible.
+
+## Download
+
+Get the latest APK from [Releases](https://github.com/shankumar7/Lumen-Slide/releases/latest) and open it on your phone. Android asks once to allow installs from your browser. After that, the game updates itself: it checks for a new release on launch and from **⋮ → Check for updates** on the home screen, downloads the APK and opens Android's installer. Your progress stays.
+
+Coming from 1.1.0: uninstall it first. 1.2.0 and later are signed with a new release key, so Android won't install them over 1.1.0.
 
 ## Screenshot
 
-![Lumen Slide home screen running in the Android emulator](docs/screenshots/home.png)
+![Lumen Slide home screen](docs/screenshots/home.png)
 
 ## Features
 
@@ -14,7 +20,7 @@ An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Gu
 - Haptic feedback for slides, key pickups, laser hits and level clears.
 - Daily Rift: a new seeded board every day, with a mechanic mix that rotates through the week and a streak counter.
 - Hints computed from the current board state, plus undo and restart controls. A hint caps that run at two stars.
-- Laser hits send the crystal back to the start but cost one move and can be undone.
+- Laser hits send the stone back to the start but cost one move and can be undone.
 - From Amber Sanctum on, every generated level is checked so that its keys and lasers actually change the best route.
 - Swipe input and directional buttons.
 - Checks GitHub Releases on launch and from the home screen menu, then downloads the new APK and hands it to Android's installer.
@@ -32,7 +38,7 @@ An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Gu
 
 ## Build
 
-Open the project in Android Studio, or build a debug APK from the repository root. Use JDK 11 or newer and Android SDK 36.
+Open the project in Android Studio, or build a debug APK from the repository root. Use JDK 17 or newer (CI uses 21) and Android SDK 36.
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -44,9 +50,23 @@ Update checks use GitHub's latest-release API and require the repository and its
 
 ## Releases
 
-Pushing a tag such as `v1.2.0` runs `.github/workflows/release.yml`. It runs the engine and ViewModel tests, builds a release APK signed with the project's release key, and publishes it to GitHub Releases as `LumenSlide-v1.2.0.apk`, using `release-notes/v1.2.0.md` as the notes when that file exists. The tag must match `versionName` in `app/build.gradle.kts`; raise `versionCode` as well for every release.
+Pushing a tag such as `v1.2.1` runs `.github/workflows/release.yml`. It runs the engine and ViewModel tests, builds a release APK signed with the project's release key, and publishes it to GitHub Releases as `LumenSlide-v1.2.1.apk`, using `release-notes/v1.2.1.md` as the notes when that file exists (otherwise GitHub generates them). Pushes to the development branch `sun/zen-ride-3jicxy` run the same build as a dry run that publishes nothing.
 
-The workflow needs three repository secrets: `KEYSTORE_BASE64` (the base64-encoded keystore, key alias `upload`), `STORE_PASSWORD` and `KEY_PASSWORD`. Keep a private backup of the keystore: Android only installs an update over an existing install when both are signed with the same key.
+To cut a release:
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`. The tag must match `versionName`, because the in-app update check compares the two.
+2. Optionally add `release-notes/vX.Y.Z.md`, then push to `main`.
+3. Create the tag on `main`, which starts the build:
+
+   ```bash
+   gh api repos/shankumar7/Lumen-Slide/git/refs -f ref=refs/tags/vX.Y.Z -f sha="$(gh api repos/shankumar7/Lumen-Slide/commits/main -q .sha)"
+   ```
+
+4. Follow it with `gh run watch`, and check the result with `gh release view vX.Y.Z`.
+
+The workflow needs three repository secrets: `KEYSTORE_BASE64` (the base64-encoded keystore, key alias `upload`), `STORE_PASSWORD` and `KEY_PASSWORD`. Set them with `gh secret set`. Keep a private backup of the keystore: Android only installs an update over an existing install when both are signed with the same key.
+
+Builds run on GitHub-hosted runners, which are free for public repositories. The repository has to stay public for the in-app update check and download to work without a login.
 
 ## Stack
 

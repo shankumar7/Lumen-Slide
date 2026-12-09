@@ -8,6 +8,16 @@ Get the latest APK from [Releases](https://github.com/shankumar7/Lumen-Slide/rel
 
 Coming from 1.1.0: uninstall it first. 1.2.0 and later are signed with a new release key, so Android won't install them over 1.1.0.
 
+## Versions
+
+The current release is **1.2.1**. Each release's notes are in `release-notes/` and on the [Releases](https://github.com/shankumar7/Lumen-Slide/releases) page.
+
+| Version | Released | Highlights |
+| --- | --- | --- |
+| [1.2.1](https://github.com/shankumar7/Lumen-Slide/releases/tag/v1.2.1) | 2026-12-08 | Maintenance release. No gameplay changes; first update delivered through the in-app updater. |
+| [1.2.0](https://github.com/shankumar7/Lumen-Slide/releases/tag/v1.2.0) | 2026-12-08 | Curling-sheet redesign with light and dark themes, Daily Rift, in-app updates, fairer lasers and hints. Signed with a new release key. |
+| [1.1.0](https://github.com/shankumar7/Lumen-Slide/releases/tag/v1.1.0) | 2026-12-06 | Home screen polish and GitHub release update checks. |
+
 ## Screenshot
 
 ![Lumen Slide home screen](docs/screenshots/home.png)

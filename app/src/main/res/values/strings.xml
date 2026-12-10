@@ -163,7 +163,6 @@
     <string name="todays_quests">Today\'s quests</string>
     <string name="quests_reset">Resets at midnight</string>
     <string name="quests_all_done">All quests done! New ones arrive tomorrow.</string>
-    <string name="streak_days">%1$d-day streak</string>
     <string name="longest_streak">Longest: %1$d days</string>
     <string name="play_again">Again</string>
     <string name="weekday_letters">MTWTFSS</string>

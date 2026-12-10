@@ -95,4 +95,4 @@ Builds run on GitHub-hosted runners, which are free for public repositories. The
 
 Lumen Slide is released under the [MIT License](LICENSE). Copyright (c) 2026 Pitta Shankumar.
 
-The bundled Barlow and Barlow Condensed fonts are by The Barlow Project Authors and are licensed separately under the [SIL Open Font License 1.1](licenses/Barlow-OFL.txt).
+The bundled Nunito font is by The Nunito Project Authors and is licensed separately under the [SIL Open Font License 1.1](licenses/Nunito-OFL.txt).

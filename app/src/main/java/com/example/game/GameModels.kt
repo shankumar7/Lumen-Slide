@@ -5,7 +5,7 @@ import com.example.ui.theme.ChapterAmber
 import com.example.ui.theme.ChapterCopper
 import com.example.ui.theme.ChapterCrimson
 import com.example.ui.theme.ChapterEmerald
-import com.example.ui.theme.ChapterGranite
+import com.example.ui.theme.ChapterDawn
 
 enum class Direction(val dr: Int, val dc: Int, val label: String) {
     UP(-1, 0, "Up"),
@@ -43,7 +43,7 @@ enum class Chapter(
         mechanicTag = "Walls",
         startLevel = 1,
         endLevel = 20,
-        accentColor = ChapterGranite
+        accentColor = ChapterDawn
     ),
     EMERALD_ANCHOR(
         index = 1,

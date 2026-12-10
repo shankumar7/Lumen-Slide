@@ -8,41 +8,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -64,13 +60,27 @@ import com.example.game.TileType
 import com.example.ui.OverallProgressUiState
 import com.example.ui.UpdateCheckStatus
 import com.example.ui.UpdateCheckUiState
+import com.example.ui.components.Badge
+import com.example.ui.components.ChunkyButton
+import com.example.ui.components.ChunkyCard
+import com.example.ui.components.ChunkyColors
+import com.example.ui.components.ChunkyProgressBar
+import com.example.ui.components.Mascot
+import com.example.ui.components.PebbleMood
+import com.example.ui.components.SpeechBubble
+import com.example.ui.components.StatPill
 import com.example.ui.components.StoneGlyph
 import com.example.ui.components.TileGlyph
 import com.example.ui.components.chapterGlyph
+import com.example.ui.theme.Sky
+import com.example.ui.theme.SkySoft
 import com.example.ui.theme.StarYellow
+import com.example.ui.theme.Sunny
+import com.example.ui.theme.SunnySoft
+import com.example.ui.theme.Tangerine
+import com.example.ui.theme.lipFor
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     overallProgress: OverallProgressUiState,
@@ -93,49 +103,7 @@ fun HomeScreen(
     val nextLevel = overallProgress.highestUnlockedLevel
     val allCleared = overallProgress.completedCount >= Chapter.TOTAL_LEVELS
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                },
-                actions = {
-                    IconButton(onClick = { showHowToPlay = true }, modifier = Modifier.testTag("how_to_play_button")) {
-                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = stringResource(R.string.how_to_play))
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("home_menu_button")) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more_options))
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.check_for_updates)) },
-                                onClick = {
-                                    menuOpen = false
-                                    showUpdateDialog = true
-                                    onCheckForUpdates()
-                                },
-                                modifier = Modifier.testTag("check_updates_item")
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.reset_progress)) },
-                                onClick = {
-                                    menuOpen = false
-                                    showResetConfirm = true
-                                },
-                                modifier = Modifier.testTag("reset_progress_item")
-                            )
-                        }
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -146,9 +114,42 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 600.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                item(key = "top") {
+                    TopStats(
+                        streak = dailyProgress.currentStreak,
+                        stars = overallProgress.totalStars,
+                        menuOpen = menuOpen,
+                        onMenuOpen = { menuOpen = it },
+                        onHelp = { showHowToPlay = true },
+                        onCheckUpdates = {
+                            menuOpen = false
+                            showUpdateDialog = true
+                            onCheckForUpdates()
+                        },
+                        onReset = {
+                            menuOpen = false
+                            showResetConfirm = true
+                        }
+                    )
+                }
+
+                item(key = "pebble") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Mascot(mood = PebbleMood.HAPPY, size = 112.dp)
+                        SpeechBubble(
+                            text = when {
+                                allCleared -> stringResource(R.string.pebble_all_done)
+                                overallProgress.completedCount == 0 -> stringResource(R.string.pebble_start)
+                                else -> stringResource(R.string.pebble_continue, nextLevel)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
                 item(key = "continue") {
                     ContinueCard(
                         progress = overallProgress,
@@ -169,48 +170,27 @@ fun HomeScreen(
                     DailyRiftCard(progress = dailyProgress, onPlay = onPlayDaily)
                 }
 
-                item(key = "chapters_header") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp, start = 4.dp, end = 4.dp, bottom = 0.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Text(
-                            text = stringResource(R.string.chapters_heading),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier
-                                .weight(1f)
-                                .semantics { heading() }
-                        )
-                        Text(
-                            text = stringResource(R.string.levels_completed_format, overallProgress.completedCount),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                item(key = "journey") {
+                    JourneyCard(progress = overallProgress)
                 }
 
-                item(key = "chapters") {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        Column {
-                            Chapter.entries.forEachIndexed { index, chapter ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 72.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant
-                                    )
-                                }
-                                ChapterRow(
-                                    chapter = chapter,
-                                    progress = overallProgress,
-                                    onClick = { onOpenLevelSelect(chapter.index) }
-                                )
-                            }
-                        }
+                item(key = "chapters_header") {
+                    Text(
+                        text = stringResource(R.string.chapters_heading),
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier
+                            .padding(top = 8.dp, start = 4.dp)
+                            .semantics { heading() }
+                    )
+                }
+
+                Chapter.entries.forEach { chapter ->
+                    item(key = "chapter_${chapter.index}") {
+                        ChapterCard(
+                            chapter = chapter,
+                            progress = overallProgress,
+                            onClick = { onOpenLevelSelect(chapter.index) }
+                        )
                     }
                 }
             }
@@ -258,6 +238,72 @@ fun HomeScreen(
 }
 
 @Composable
+private fun TopStats(
+    streak: Int,
+    stars: Int,
+    menuOpen: Boolean,
+    onMenuOpen: (Boolean) -> Unit,
+    onHelp: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onReset: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        StatPill {
+            Icon(
+                Icons.Rounded.LocalFireDepartment,
+                contentDescription = null,
+                tint = if (streak > 0) Tangerine else MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = "$streak",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (streak > 0) Tangerine else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        StatPill {
+            Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(22.dp))
+            Text(text = "$stars", style = MaterialTheme.typography.titleMedium, color = lipFor(Sunny))
+        }
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onHelp, modifier = Modifier.testTag("how_to_play_button")) {
+            Icon(
+                Icons.AutoMirrored.Rounded.HelpOutline,
+                contentDescription = stringResource(R.string.how_to_play),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Box {
+            IconButton(onClick = { onMenuOpen(true) }, modifier = Modifier.testTag("home_menu_button")) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.more_options),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuOpen(false) }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.check_for_updates)) },
+                    onClick = onCheckUpdates,
+                    modifier = Modifier.testTag("check_updates_item")
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.reset_progress)) },
+                    onClick = onReset,
+                    modifier = Modifier.testTag("reset_progress_item")
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ContinueCard(
     progress: OverallProgressUiState,
     nextLevel: Int,
@@ -266,110 +312,105 @@ private fun ContinueCard(
     onAllLevels: () -> Unit
 ) {
     val chapter = Chapter.forLevel(nextLevel)
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (allCleared) {
-                            stringResource(R.string.all_cleared_title)
-                        } else {
-                            stringResource(R.string.level_label, nextLevel)
-                        },
-                        style = MaterialTheme.typography.displaySmall
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TileGlyph(type = chapterGlyph(chapter), size = 18.dp, tint = chapter.accentColor)
-                        Spacer(Modifier.width(6.dp))
+    val accent = chapter.accentColor
+    val range = chapter.startLevel..chapter.endLevel
+    val clearedInChapter = range.count { progress.progressByLevel.containsKey(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChunkyCard(color = accent, edge = lipFor(accent), lip = 6.dp) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (allCleared) stringResource(R.string.all_cleared_body) else chapter.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = stringResource(R.string.chapter_number, chapter.index + 1).uppercase() +
+                                "  ·  " + chapter.title.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.9f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (allCleared) {
+                                stringResource(R.string.all_cleared_title)
+                            } else {
+                                stringResource(R.string.level_label, nextLevel)
+                            },
+                            style = MaterialTheme.typography.displaySmall,
+                            color = Color.White
                         )
                     }
+                    Badge(color = Color.White.copy(alpha = 0.22f), modifier = Modifier.size(64.dp), shape = RoundedCornerShape(20.dp)) {
+                        TileGlyph(type = chapterGlyph(chapter), size = 40.dp, tint = Color.White)
+                    }
                 }
-                StoneGlyph(size = 56.dp)
-            }
-            Spacer(Modifier.height(16.dp))
-            val fraction = progress.completedCount / Chapter.TOTAL_LEVELS.toFloat()
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                drawStopIndicator = {}
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.levels_completed_format, progress.completedCount),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
+                Spacer(Modifier.height(14.dp))
+                ChunkyProgressBar(
+                    fraction = clearedInChapter / range.count().toFloat(),
+                    color = Color.White,
+                    track = lipFor(accent),
+                    height = 14.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.stars_earned_format, progress.totalStars),
+                    text = stringResource(R.string.chapter_cleared_short, clearedInChapter, range.count()),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.White
                 )
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                Spacer(Modifier.height(16.dp))
+                ChunkyButton(
                     onClick = onPlay,
+                    colors = ChunkyColors(face = Color.White, lip = lipFor(accent).copy(alpha = 0.55f), content = lipFor(accent)),
                     modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
+                        .fillMaxWidth()
+                        .height(58.dp)
                         .testTag("continue_play_button")
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (allCleared) stringResource(R.string.play_again_master) else stringResource(R.string.play))
-                }
-                FilledTonalButton(
-                    onClick = onAllLevels,
-                    modifier = Modifier
-                        .height(52.dp)
-                        .testTag("all_levels_button")
-                ) {
-                    Text(stringResource(R.string.all_levels))
+                    Text(
+                        text = if (allCleared) {
+                            stringResource(R.string.play_again_master).uppercase()
+                        } else {
+                            stringResource(R.string.start).uppercase()
+                        },
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
             }
+        }
+        ChunkyButton(
+            onClick = onAllLevels,
+            colors = ChunkyColors.neutral(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("all_levels_button")
+        ) {
+            Text(stringResource(R.string.all_levels).uppercase())
         }
     }
 }
 
 @Composable
 private fun UpdateCard(state: UpdateCheckUiState, onOpen: () -> Unit) {
-    Surface(
+    ChunkyCard(
+        color = SunnySoft,
+        edge = Sunny,
         onClick = onOpen,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("update_card")
+        modifier = Modifier.testTag("update_card")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Rounded.SystemUpdate,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer
-            )
+            Badge(color = Sunny, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color.White)
+            }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.update_ready_title, state.latestVersion.orEmpty()),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = Color(0xFF3D2A00)
                 )
                 Text(
                     text = when (state.status) {
@@ -379,14 +420,9 @@ private fun UpdateCard(state: UpdateCheckUiState, onOpen: () -> Unit) {
                         else -> stringResource(R.string.update_card_body)
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = Color(0xFF5C4500)
                 )
             }
-            Text(
-                text = stringResource(R.string.update_view),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
         }
     }
 }
@@ -394,26 +430,13 @@ private fun UpdateCard(state: UpdateCheckUiState, onOpen: () -> Unit) {
 @Composable
 private fun DailyRiftCard(progress: DailyProgress, onPlay: () -> Unit) {
     val done = progress.completedToday
-    Surface(
-        onClick = onPlay,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("daily_rift_card")
-    ) {
+    ChunkyCard(onClick = onPlay, modifier = Modifier.testTag("daily_rift_card")) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    TileGlyph(type = TileType.GOAL, size = 34.dp)
-                }
+            Badge(color = SkySoft, modifier = Modifier.size(56.dp), shape = RoundedCornerShape(18.dp)) {
+                TileGlyph(type = TileType.GOAL, size = 46.dp)
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -424,95 +447,148 @@ private fun DailyRiftCard(progress: DailyProgress, onPlay: () -> Unit) {
                     } else {
                         stringResource(R.string.daily_pitch)
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-            if (progress.currentStreak > 0) {
-                Spacer(Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "${progress.currentStreak}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                    Text(
-                        text = if (progress.currentStreak == 1) {
-                            stringResource(R.string.streak_unit_one)
-                        } else {
-                            stringResource(R.string.streak_unit_many)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (progress.currentStreak > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = Tangerine,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.streak_pill, progress.currentStreak),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Tangerine
+                        )
+                    }
                 }
+            }
+            Spacer(Modifier.width(10.dp))
+            ChunkyButton(
+                onClick = onPlay,
+                colors = ChunkyColors.candy(Sky),
+                modifier = Modifier.height(48.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp)
+            ) {
+                Text(stringResource(R.string.play).uppercase())
             }
         }
     }
 }
 
 @Composable
-private fun ChapterRow(chapter: Chapter, progress: OverallProgressUiState, onClick: () -> Unit) {
+private fun JourneyCard(progress: OverallProgressUiState) {
+    ChunkyCard {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StoneGlyph(size = 40.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.your_journey), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = stringResource(R.string.levels_of_100, progress.completedCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.stars_earned_format, progress.totalStars),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            ChunkyProgressBar(
+                fraction = progress.completedCount / Chapter.TOTAL_LEVELS.toFloat(),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChapterCard(chapter: Chapter, progress: OverallProgressUiState, onClick: () -> Unit) {
     val range = chapter.startLevel..chapter.endLevel
     val cleared = range.count { progress.progressByLevel.containsKey(it) }
     val stars = range.sumOf { progress.progressByLevel[it]?.stars ?: 0 }
     val unlocked = progress.freePlayUnlocked || progress.highestUnlockedLevel >= chapter.startLevel
-    Surface(
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    ChunkyCard(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (unlocked) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = 84.dp)
             .testTag("chapter_row_${chapter.index}")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Badge(
+                color = if (unlocked) chapter.accentColor else MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.size(56.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
                 TileGlyph(
                     type = chapterGlyph(chapter),
-                    size = 32.dp,
-                    tint = if (unlocked) chapter.accentColor else MaterialTheme.colorScheme.outline
+                    size = 36.dp,
+                    tint = if (unlocked) Color.White else MaterialTheme.colorScheme.outline
                 )
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = chapter.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (unlocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (unlocked) MaterialTheme.colorScheme.onSurface else muted
                 )
                 Text(
-                    text = stringResource(R.string.chapter_row_detail, chapter.startLevel, chapter.endLevel, chapter.mechanicTag),
+                    text = if (unlocked) {
+                        stringResource(R.string.chapter_row_detail, chapter.startLevel, chapter.endLevel, chapter.mechanicTag)
+                    } else {
+                        stringResource(R.string.unlock_after, chapter.startLevel - 1)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = muted
                 )
-            }
-            if (unlocked) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = stringResource(R.string.chapter_cleared_short, cleared, range.count()),
-                        style = MaterialTheme.typography.titleSmall
-                    )
+                if (unlocked) {
+                    Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = "$stars",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        ChunkyProgressBar(
+                            fraction = cleared / range.count().toFloat(),
+                            color = chapter.accentColor,
+                            height = 10.dp,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.chapter_cleared_short, cleared, range.count()),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = muted
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text(text = "$stars", style = MaterialTheme.typography.labelMedium, color = muted)
                     }
                 }
-            } else {
+            }
+            if (!unlocked) {
                 Icon(
                     Icons.Rounded.Lock,
                     contentDescription = stringResource(R.string.locked),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -658,18 +734,18 @@ private fun HowToPlayDialog(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(stringResource(R.string.how_to_play_intro), style = MaterialTheme.typography.bodyMedium)
-                LegendRow({ StoneGlyph(size = 28.dp) }, R.string.legend_stone)
-                LegendRow({ TileGlyph(TileType.GOAL, size = 28.dp) }, R.string.legend_house)
-                LegendRow({ TileGlyph(TileType.WALL, size = 28.dp) }, R.string.legend_wall)
-                LegendRow({ TileGlyph(TileType.STOP_PAD, size = 28.dp) }, R.string.legend_stop_pad)
-                LegendRow({ TileGlyph(TileType.KEY, size = 28.dp) }, R.string.legend_key)
+                LegendRow({ StoneGlyph(size = 36.dp) }, R.string.legend_stone)
+                LegendRow({ TileGlyph(TileType.GOAL, size = 32.dp) }, R.string.legend_house)
+                LegendRow({ TileGlyph(TileType.WALL, size = 32.dp) }, R.string.legend_wall)
+                LegendRow({ TileGlyph(TileType.STOP_PAD, size = 32.dp) }, R.string.legend_stop_pad)
+                LegendRow({ TileGlyph(TileType.KEY, size = 32.dp) }, R.string.legend_key)
                 LegendRow({
                     Row {
-                        TileGlyph(TileType.PORTAL_A, size = 28.dp)
-                        TileGlyph(TileType.PORTAL_B, size = 28.dp)
+                        TileGlyph(TileType.PORTAL_A, size = 32.dp)
+                        TileGlyph(TileType.PORTAL_B, size = 32.dp)
                     }
                 }, R.string.legend_portal)
-                LegendRow({ TileGlyph(TileType.HAZARD, size = 28.dp) }, R.string.legend_laser)
+                LegendRow({ TileGlyph(TileType.HAZARD, size = 32.dp) }, R.string.legend_laser)
                 Text(
                     stringResource(R.string.how_to_play_stars),
                     style = MaterialTheme.typography.bodyMedium,
@@ -684,7 +760,7 @@ private fun HowToPlayDialog(onDismiss: () -> Unit) {
 @Composable
 private fun LegendRow(glyph: @Composable () -> Unit, textRes: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.width(60.dp), contentAlignment = Alignment.CenterStart) { glyph() }
+        Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.CenterStart) { glyph() }
         Text(stringResource(textRes), style = MaterialTheme.typography.bodyMedium)
     }
 }

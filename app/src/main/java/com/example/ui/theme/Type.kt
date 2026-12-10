@@ -9,24 +9,20 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-/** Body and UI face. */
-val Barlow = FontFamily(
-    Font(R.font.barlow_regular, FontWeight.Normal),
-    Font(R.font.barlow_medium, FontWeight.Medium),
-    Font(R.font.barlow_semibold, FontWeight.SemiBold)
-)
-
-/** Scoreboard face for headlines and numbers. */
-val BarlowCondensed = FontFamily(
-    Font(R.font.barlowcondensed_semibold, FontWeight.SemiBold),
-    Font(R.font.barlowcondensed_bold, FontWeight.Bold)
+/** Rounded, friendly face for everything. Static weight instances of Nunito (OFL). */
+val Nunito = FontFamily(
+    Font(R.font.nunito_medium, FontWeight.Medium),
+    Font(R.font.nunito_semibold, FontWeight.SemiBold),
+    Font(R.font.nunito_bold, FontWeight.Bold),
+    Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
+    Font(R.font.nunito_black, FontWeight.Black)
 )
 
 /** Tabular figures so counters don't shift width as they change. */
 const val TabularFigures = "tnum"
 
-private fun condensed(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) = TextStyle(
-    fontFamily = BarlowCondensed,
+private fun nunito(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) = TextStyle(
+    fontFamily = Nunito,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,
@@ -34,28 +30,20 @@ private fun condensed(size: Int, line: Int, weight: FontWeight, tracking: Double
     fontFeatureSettings = TabularFigures
 )
 
-private fun barlow(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) = TextStyle(
-    fontFamily = Barlow,
-    fontWeight = weight,
-    fontSize = size.sp,
-    lineHeight = line.sp,
-    letterSpacing = tracking.em
-)
-
 val LumenTypography = Typography(
-    displayLarge = condensed(57, 60, FontWeight.Bold, -0.01),
-    displayMedium = condensed(45, 50, FontWeight.Bold, -0.01),
-    displaySmall = condensed(36, 42, FontWeight.Bold),
-    headlineLarge = condensed(32, 38, FontWeight.Bold),
-    headlineMedium = condensed(28, 34, FontWeight.SemiBold),
-    headlineSmall = condensed(24, 30, FontWeight.SemiBold),
-    titleLarge = condensed(22, 28, FontWeight.SemiBold),
-    titleMedium = barlow(16, 22, FontWeight.SemiBold),
-    titleSmall = barlow(14, 20, FontWeight.SemiBold),
-    bodyLarge = barlow(16, 24, FontWeight.Normal),
-    bodyMedium = barlow(14, 20, FontWeight.Normal),
-    bodySmall = barlow(12, 16, FontWeight.Normal, 0.01),
-    labelLarge = barlow(14, 20, FontWeight.SemiBold, 0.01),
-    labelMedium = barlow(12, 16, FontWeight.Medium, 0.02),
-    labelSmall = barlow(11, 16, FontWeight.Medium, 0.03)
+    displayLarge = nunito(52, 58, FontWeight.Black, -0.01),
+    displayMedium = nunito(42, 48, FontWeight.Black, -0.01),
+    displaySmall = nunito(34, 40, FontWeight.Black),
+    headlineLarge = nunito(30, 36, FontWeight.Black),
+    headlineMedium = nunito(26, 32, FontWeight.ExtraBold),
+    headlineSmall = nunito(22, 28, FontWeight.ExtraBold),
+    titleLarge = nunito(20, 26, FontWeight.ExtraBold),
+    titleMedium = nunito(17, 22, FontWeight.ExtraBold),
+    titleSmall = nunito(15, 20, FontWeight.ExtraBold),
+    bodyLarge = nunito(17, 24, FontWeight.SemiBold),
+    bodyMedium = nunito(15, 21, FontWeight.SemiBold),
+    bodySmall = nunito(13, 18, FontWeight.SemiBold),
+    labelLarge = nunito(15, 20, FontWeight.ExtraBold, 0.04),
+    labelMedium = nunito(13, 16, FontWeight.ExtraBold, 0.03),
+    labelSmall = nunito(11, 14, FontWeight.ExtraBold, 0.05)
 )

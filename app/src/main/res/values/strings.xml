@@ -101,4 +101,31 @@
     <string name="hint_capped">Hint used, so this level is capped at %1$d stars.</string>
     <string name="next_level_number">Next: level %1$d</string>
     <string name="replay">Replay</string>
+
+    <!-- Pebble, the companion -->
+    <string name="pebble_start">Hi, I\'m Pebble! Slide me into the house.</string>
+    <string name="pebble_continue">Level %1$d is waiting. Ready to slide?</string>
+    <string name="pebble_all_done">All 100 cleared! Let\'s hunt for more stars.</string>
+    <string name="pebble_swipe">Swipe me toward the house!</string>
+    <string name="pebble_keys">Grab every gem to light up the house!</string>
+    <string name="pebble_keys_done">All gems found. To the house!</string>
+    <string name="pebble_three_stars">Amazing! A perfect slide!</string>
+    <string name="pebble_two_stars">Nice sweep!</string>
+    <string name="pebble_one_star">You made it!</string>
+    <string name="pebble_daily_done">Daily Rift cleared. See you tomorrow!</string>
+    <string name="start">Start</string>
+    <string name="continue_label">Continue</string>
+    <string name="play_level">Play level %1$d</string>
+    <string name="chapter_number">Chapter %1$d</string>
+    <string name="your_journey">Your journey</string>
+    <string name="levels_of_100">%1$d of 100 levels</string>
+    <string name="unlock_after">Clear level %1$d to unlock</string>
+    <string name="moves_of_par">%1$d / %2$d moves</string>
+    <string name="over_par">Over par</string>
+    <string name="streak_pill">%1$d-day streak</string>
+    <string name="stars_pill">%1$d stars</string>
+    <string name="best_pill">Best %1$d</string>
+    <string name="moves_title">Moves</string>
+    <string name="par_title">Par</string>
+    <string name="new_short">New!</string>
 </resources>

@@ -29,6 +29,7 @@ import com.example.game.Direction
 import com.example.game.GridPos
 import com.example.game.PuzzleLevel
 import com.example.game.TileType
+import com.example.ui.components.PebbleMood
 import com.example.ui.components.drawStone
 import com.example.ui.components.drawTile
 import com.example.ui.theme.BoardColors
@@ -50,7 +51,8 @@ fun GameBoardCanvas(
     hintDirection: Direction?,
     hazardFlashId: Long,
     onSwipe: (Direction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mood: PebbleMood = PebbleMood.HAPPY
 ) {
     val colors = LocalBoardColors.current
     val currentOnSwipe = rememberUpdatedState(onSwipe)
@@ -97,7 +99,7 @@ fun GameBoardCanvas(
     }
 
     val houseUnlocked = collectedKeys.size >= level.keys.size
-    val boardShape = RoundedCornerShape(16.dp)
+    val boardShape = RoundedCornerShape(18.dp)
 
     Canvas(
         modifier = modifier
@@ -155,7 +157,7 @@ fun GameBoardCanvas(
         }
 
         val stoneCenter = origin + Offset((animCol.value + 0.5f) * cell, (animRow.value + 0.5f) * cell)
-        drawStone(colors, stoneCenter, cell)
+        drawStone(colors, stoneCenter, cell, if (hazardFlash.value > 0.01f) PebbleMood.OOPS else mood)
 
         if (hintDirection != null) {
             drawHintChevron(colors, stoneCenter, cell, hintDirection)
@@ -165,41 +167,16 @@ fun GameBoardCanvas(
             drawRect(colors.laser.copy(alpha = 0.22f * hazardFlash.value), origin, Size(boardW, boardH))
         }
 
-        drawRoundRect(
-            color = colors.boardOutline,
-            topLeft = origin,
-            size = Size(boardW, boardH),
-            cornerRadius = CornerRadius(16.dp.toPx()),
-            style = Stroke(width = 1.dp.toPx())
-        )
     }
 }
 
-/** Pebbled ice: a flat sheet, faint cell lines and a few fixed pebble dots per cell. */
+/** Ice: a soft checkerboard so cells are easy to count without grid lines. */
 private fun DrawScope.drawIce(colors: BoardColors, origin: Offset, cell: Float, rows: Int, cols: Int) {
     drawRect(colors.ice, origin, Size(cell * cols, cell * rows))
-    val line = 1.dp.toPx()
-    for (c in 1 until cols) {
-        val x = origin.x + c * cell
-        drawLine(colors.cellLine, Offset(x, origin.y), Offset(x, origin.y + rows * cell), line)
-    }
-    for (r in 1 until rows) {
-        val y = origin.y + r * cell
-        drawLine(colors.cellLine, Offset(origin.x, y), Offset(origin.x + cols * cell, y), line)
-    }
-    val dot = cell * 0.035f
     for (r in 0 until rows) {
         for (c in 0 until cols) {
-            // Deterministic positions so the pebble pattern never shimmers between frames.
-            val seed = (r * 73 + c * 151) % 97
-            for (i in 0 until 3) {
-                val fx = ((seed * (i + 3) * 37) % 100) / 100f
-                val fy = ((seed * (i + 5) * 53) % 100) / 100f
-                drawCircle(
-                    colors.pebble,
-                    dot,
-                    origin + Offset((c + 0.15f + fx * 0.7f) * cell, (r + 0.15f + fy * 0.7f) * cell)
-                )
+            if ((r + c) % 2 == 1) {
+                drawRect(colors.iceAlt, origin + Offset(c * cell, r * cell), Size(cell, cell))
             }
         }
     }
@@ -213,15 +190,15 @@ private fun DrawScope.drawSweepMarks(
     cell: Float,
     alpha: Float
 ) {
-    val stroke = 1.5.dp.toPx()
-    val gap = cell * 0.12f
+    val stroke = cell * 0.07f
+    val gap = cell * 0.13f
     for (segment in segments) {
         if (segment.size < 2) continue
         val start = origin + Offset((segment.first().col + 0.5f) * cell, (segment.first().row + 0.5f) * cell)
         val end = origin + Offset((segment.last().col + 0.5f) * cell, (segment.last().row + 0.5f) * cell)
         val horizontal = segment.first().row == segment.last().row
         val shift = if (horizontal) Offset(0f, gap) else Offset(gap, 0f)
-        val color = colors.sweep.copy(alpha = 0.28f * alpha)
+        val color = colors.sweep.copy(alpha = 0.7f * alpha)
         drawLine(color, start + shift, end + shift, stroke, StrokeCap.Round)
         drawLine(color, start - shift, end - shift, stroke, StrokeCap.Round)
     }

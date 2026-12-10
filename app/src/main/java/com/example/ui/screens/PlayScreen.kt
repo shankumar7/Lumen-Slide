@@ -2,12 +2,15 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,24 +18,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
@@ -42,29 +43,20 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -72,19 +64,39 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.game.Direction
 import com.example.game.TileType
 import com.example.ui.LevelCompletion
 import com.example.ui.PlayUiState
+import com.example.ui.components.ChunkyButton
+import com.example.ui.components.ChunkyCard
+import com.example.ui.components.ChunkyColors
+import com.example.ui.components.ChunkyProgressBar
+import com.example.ui.components.Mascot
+import com.example.ui.components.PebbleMood
+import com.example.ui.components.SpeechBubble
+import com.example.ui.components.StatPill
 import com.example.ui.components.TileGlyph
-import com.example.ui.components.pressScale
+import com.example.ui.components.chapterGlyph
+import com.example.ui.theme.Berry
+import com.example.ui.theme.Coral
+import com.example.ui.theme.Mint
+import com.example.ui.theme.Sky
 import com.example.ui.theme.StarYellow
+import com.example.ui.theme.Sunny
+import com.example.ui.theme.SunnySoft
+import com.example.ui.theme.Tangerine
+import kotlin.math.cos
+import kotlin.math.sin
 
 private val SheetEnterEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Ease-out with a small overshoot, so stars land with a bounce. */
+private val PopEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+
 @Composable
 fun PlayScreen(
     state: PlayUiState,
@@ -118,81 +130,51 @@ fun PlayScreen(
         onSwipe(direction)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("play_back_button")) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.back_content_desc)
-                            )
-                        }
-                    },
-                    title = {
-                        Column {
-                            Text(
-                                text = if (level.isDaily) {
-                                    stringResource(R.string.daily_rift)
-                                } else {
-                                    stringResource(R.string.level_label, level.levelNumber)
-                                },
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(level.chapter.accentColor)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = level.chapter.title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        if (!level.isDaily) {
-                            IconButton(
-                                onClick = onOpenLevelSelect,
-                                modifier = Modifier.testTag("play_level_grid_button")
-                            ) {
-                                Icon(Icons.Rounded.GridView, contentDescription = stringResource(R.string.all_levels))
-                            }
-                        }
-                    }
+    val mood = when {
+        state.isHazardAlert -> PebbleMood.OOPS
+        state.isComputingHint || state.hintDirection != null -> PebbleMood.THINK
+        state.isSolved -> PebbleMood.CHEER
+        else -> PebbleMood.HAPPY
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                TopProgress(
+                    state = state,
+                    onBack = onBack,
+                    onOpenLevelSelect = onOpenLevelSelect
                 )
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
-                    Scoreboard(state = state, bestMoves = bestMovesForLevel)
+                Spacer(Modifier.height(10.dp))
+                InfoPills(state = state, bestMoves = bestMovesForLevel)
+                Spacer(Modifier.height(12.dp))
+                PebbleSays(state = state, mood = mood)
+                Spacer(Modifier.height(12.dp))
 
-                    StatusLine(state = state)
-
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val side = minOf(maxWidth, maxHeight - 6.dp)
+                    ChunkyCard(
+                        modifier = Modifier.size(width = side, height = side + 6.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        lip = 6.dp
                     ) {
-                        val side = minOf(maxWidth, maxHeight)
                         GameBoardCanvas(
                             level = level,
                             puckPos = state.puckPos,
@@ -202,62 +184,68 @@ fun PlayScreen(
                             hintDirection = state.hintDirection,
                             hazardFlashId = state.hazardFlashId,
                             onSwipe = ::slide,
-                            modifier = Modifier.size(side)
+                            mood = if (mood == PebbleMood.THINK) PebbleMood.THINK else PebbleMood.HAPPY,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .fillMaxSize()
                         )
                     }
+                }
 
-                    Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ActionButton(
-                            icon = Icons.AutoMirrored.Rounded.Undo,
-                            label = stringResource(R.string.undo),
-                            enabled = state.history.isNotEmpty() && state.acceptsInput,
-                            onClick = onUndo,
-                            modifier = Modifier.weight(1f).testTag("undo_button")
-                        )
-                        ActionButton(
-                            icon = Icons.Rounded.Lightbulb,
-                            label = when {
-                                state.isComputingHint -> stringResource(R.string.hint_thinking)
-                                state.hintsUsed > 0 -> stringResource(R.string.hint_count, state.hintsUsed)
-                                else -> stringResource(R.string.hint)
-                            },
-                            enabled = !state.isComputingHint && state.acceptsInput,
-                            onClick = onHint,
-                            modifier = Modifier.weight(1f).testTag("hint_button")
-                        )
-                        ActionButton(
-                            icon = Icons.Rounded.Refresh,
-                            label = stringResource(R.string.restart),
-                            enabled = state.acceptsInput,
-                            onClick = onRestart,
-                            modifier = Modifier.weight(1f).testTag("restart_button")
-                        )
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ActionButton(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        label = stringResource(R.string.undo),
+                        tint = Sky,
+                        enabled = state.history.isNotEmpty() && state.acceptsInput,
+                        onClick = onUndo,
+                        modifier = Modifier.weight(1f).testTag("undo_button")
+                    )
+                    ActionButton(
+                        icon = Icons.Rounded.Lightbulb,
+                        label = when {
+                            state.isComputingHint -> stringResource(R.string.hint_thinking)
+                            state.hintsUsed > 0 -> stringResource(R.string.hint_count, state.hintsUsed)
+                            else -> stringResource(R.string.hint)
+                        },
+                        tint = Sunny,
+                        enabled = !state.isComputingHint && state.acceptsInput,
+                        onClick = onHint,
+                        modifier = Modifier.weight(1f).testTag("hint_button")
+                    )
+                    ActionButton(
+                        icon = Icons.Rounded.Refresh,
+                        label = stringResource(R.string.restart),
+                        tint = Coral,
+                        enabled = state.acceptsInput,
+                        onClick = onRestart,
+                        modifier = Modifier.weight(1f).testTag("restart_button")
+                    )
+                }
 
-                    Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PadButton(Icons.Rounded.KeyboardArrowLeft, stringResource(R.string.move_left_desc),
-                            state.hintDirection == Direction.LEFT, state.acceptsInput,
-                            { slide(Direction.LEFT) }, Modifier.weight(1f).testTag("dpad_left"))
-                        PadButton(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up_desc),
-                            state.hintDirection == Direction.UP, state.acceptsInput,
-                            { slide(Direction.UP) }, Modifier.weight(1f).testTag("dpad_up"))
-                        PadButton(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.move_down_desc),
-                            state.hintDirection == Direction.DOWN, state.acceptsInput,
-                            { slide(Direction.DOWN) }, Modifier.weight(1f).testTag("dpad_down"))
-                        PadButton(Icons.Rounded.KeyboardArrowRight, stringResource(R.string.move_right_desc),
-                            state.hintDirection == Direction.RIGHT, state.acceptsInput,
-                            { slide(Direction.RIGHT) }, Modifier.weight(1f).testTag("dpad_right"))
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PadButton(Icons.Rounded.KeyboardArrowLeft, stringResource(R.string.move_left_desc),
+                        state.hintDirection == Direction.LEFT, state.acceptsInput,
+                        { slide(Direction.LEFT) }, Modifier.weight(1f).testTag("dpad_left"))
+                    PadButton(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up_desc),
+                        state.hintDirection == Direction.UP, state.acceptsInput,
+                        { slide(Direction.UP) }, Modifier.weight(1f).testTag("dpad_up"))
+                    PadButton(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.move_down_desc),
+                        state.hintDirection == Direction.DOWN, state.acceptsInput,
+                        { slide(Direction.DOWN) }, Modifier.weight(1f).testTag("dpad_down"))
+                    PadButton(Icons.Rounded.KeyboardArrowRight, stringResource(R.string.move_right_desc),
+                        state.hintDirection == Direction.RIGHT, state.acceptsInput,
+                        { slide(Direction.RIGHT) }, Modifier.weight(1f).testTag("dpad_right"))
                 }
             }
         }
@@ -271,68 +259,127 @@ fun PlayScreen(
     }
 }
 
+/** Close button, a moves-versus-par bar, and the level grid shortcut. */
 @Composable
-private fun Scoreboard(state: PlayUiState, bestMoves: Int?) {
+private fun TopProgress(state: PlayUiState, onBack: () -> Unit, onOpenLevelSelect: () -> Unit) {
     val level = state.level
-    val overPar = state.moves > level.parMoves
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .height(IntrinsicSize.Min)
-                .padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ScoreCell(stringResource(R.string.moves_label), Modifier.weight(1f)) {
-                ScoreNumber("${state.moves}", if (overPar) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    val par = level.parMoves.coerceAtLeast(1)
+    val barColor = when {
+        state.moves <= level.parMoves -> Mint
+        state.moves <= level.parMoves + 2 -> Sunny
+        else -> Coral
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, modifier = Modifier.testTag("play_back_button")) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.back_content_desc),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        ChunkyProgressBar(
+            fraction = state.moves / par.toFloat(),
+            color = barColor,
+            height = 18.dp,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.moves_of_par, state.moves, level.parMoves),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (state.moves > level.parMoves) Coral else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (!level.isDaily) {
+            IconButton(onClick = onOpenLevelSelect, modifier = Modifier.testTag("play_level_grid_button")) {
+                Icon(
+                    Icons.Rounded.GridView,
+                    contentDescription = stringResource(R.string.all_levels),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            ScoreDivider()
-            ScoreCell(stringResource(R.string.par_label), Modifier.weight(1f)) {
-                ScoreNumber("${level.parMoves}", MaterialTheme.colorScheme.onSurface)
-            }
-            ScoreDivider()
-            ScoreCell(stringResource(R.string.best_label), Modifier.weight(1f)) {
-                ScoreNumber(bestMoves?.toString() ?: "–", MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            ScoreDivider()
-            ScoreCell(stringResource(R.string.stars_label), Modifier.weight(1.2f)) {
-                StarRow(earned = state.projectedStars(maxOf(state.moves, 1)), size = 18.dp)
-            }
+        } else {
+            Spacer(Modifier.width(12.dp))
         }
     }
 }
 
 @Composable
-private fun ScoreDivider() {
-    VerticalDivider(
-        modifier = Modifier.fillMaxHeight().padding(vertical = 4.dp),
-        color = MaterialTheme.colorScheme.outlineVariant
-    )
-}
-
-@Composable
-private fun ScoreCell(label: String, modifier: Modifier, value: @Composable () -> Unit) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Box(modifier = Modifier.height(30.dp), contentAlignment = Alignment.Center) { value() }
+private fun InfoPills(state: PlayUiState, bestMoves: Int?) {
+    val level = state.level
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val accent = level.chapter.accentColor
+        StatPill(color = accent, edge = com.example.ui.theme.lipFor(accent)) {
+            TileGlyph(type = chapterGlyph(level.chapter), size = 18.dp, tint = Color.White)
+            Text(
+                text = if (level.isDaily) stringResource(R.string.daily_rift) else stringResource(R.string.level_label, level.levelNumber),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White
+            )
+        }
+        StatPill {
+            StarRow(earned = state.projectedStars(maxOf(state.moves, 1)), size = 16.dp)
+        }
+        if (level.keys.isNotEmpty()) {
+            val all = state.collectedKeys.size >= level.keys.size
+            StatPill(
+                color = if (all) SunnySoft else MaterialTheme.colorScheme.surfaceContainerLowest,
+                edge = if (all) Sunny else MaterialTheme.colorScheme.outlineVariant
+            ) {
+                TileGlyph(TileType.KEY, size = 18.dp)
+                Text(
+                    text = stringResource(R.string.keys_count, state.collectedKeys.size, level.keys.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (all) Color(0xFF5C4500) else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        if (bestMoves != null) {
+            Text(
+                text = stringResource(R.string.best_pill, bestMoves),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp)
+            )
+        }
     }
 }
 
 @Composable
-private fun ScoreNumber(text: String, color: Color) {
-    Text(text = text, style = MaterialTheme.typography.headlineSmall, color = color)
+private fun PebbleSays(state: PlayUiState, mood: PebbleMood) {
+    val level = state.level
+    val message = state.statusMessage ?: when {
+        level.keys.isEmpty() -> stringResource(R.string.pebble_swipe)
+        state.collectedKeys.size >= level.keys.size -> stringResource(R.string.pebble_keys_done)
+        else -> stringResource(R.string.pebble_keys)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Mascot(mood = mood, size = 60.dp)
+        SpeechBubble(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            color = if (state.isHazardAlert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+            edge = if (state.isHazardAlert) Berry else MaterialTheme.colorScheme.outlineVariant,
+            textColor = if (state.isHazardAlert) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+    }
 }
 
 @Composable
-fun StarRow(earned: Int, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+fun StarRow(earned: Int, size: Dp, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
         for (i in 1..3) {
             val got = i <= earned
             Icon(
@@ -346,90 +393,22 @@ fun StarRow(earned: Int, size: androidx.compose.ui.unit.Dp, modifier: Modifier =
 }
 
 @Composable
-private fun StatusLine(state: PlayUiState) {
-    val level = state.level
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        if (level.keys.isNotEmpty()) {
-            val all = state.collectedKeys.size >= level.keys.size
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (all) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TileGlyph(TileType.KEY, size = 18.dp)
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.keys_count, state.collectedKeys.size, level.keys.size),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (all) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
-        val message = state.statusMessage ?: stringResource(R.string.swipe_hint)
-        if (state.isHazardAlert) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Rounded.WarningAmber,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        } else {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
 private fun ActionButton(
     icon: ImageVector,
     label: String,
+    tint: Color,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    OutlinedButton(
+    ChunkyButton(
         onClick = onClick,
         enabled = enabled,
-        interactionSource = interaction,
-        modifier = modifier.height(48.dp).pressScale(interaction),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+        colors = ChunkyColors.neutral(),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        modifier = modifier.height(54.dp)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = if (enabled) tint else MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -444,30 +423,19 @@ private fun PadButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    FilledTonalIconButton(
+    ChunkyButton(
         onClick = onClick,
         enabled = enabled,
-        interactionSource = interaction,
-        shape = MaterialTheme.shapes.medium,
-        colors = if (highlighted) {
-            IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        } else {
-            IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        modifier = modifier.height(56.dp).pressScale(interaction)
+        colors = if (highlighted) ChunkyColors.candy(Sunny, Color(0xFF3D2A00)) else ChunkyColors.candy(Sky),
+        contentPadding = PaddingValues(0.dp),
+        lip = 5.dp,
+        modifier = modifier.height(64.dp)
     ) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(30.dp))
+        Icon(icon, contentDescription = description, modifier = Modifier.size(36.dp))
     }
 }
 
-/** Slides up from the bottom when a level is cleared. */
+/** Slides up from the bottom when a level is cleared, with Pebble cheering and a confetti burst. */
 @Composable
 private fun ResultSheet(
     completion: LevelCompletion?,
@@ -483,7 +451,7 @@ private fun ResultSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -494,21 +462,22 @@ private fun ResultSheet(
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(
             visible = completion != null,
-            enter = slideInVertically(tween(280, easing = SheetEnterEasing)) { it } + fadeIn(tween(160)),
+            enter = slideInVertically(tween(300, easing = SheetEnterEasing)) { it } + fadeIn(tween(160)),
             exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(180))
         ) {
             // Keep showing the last result while the sheet animates out.
             val shown = remember { arrayOfNulls<LevelCompletion>(1) }
             if (completion != null) shown[0] = completion
             val result = shown[0] ?: return@AnimatedVisibility
-            Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                     .testTag("level_complete_card")
             ) {
+                Confetti(modifier = Modifier.matchParentSize())
                 ResultContent(result, onReplay, onNextLevel, onLevels)
             }
         }
@@ -525,47 +494,47 @@ private fun ResultContent(
     Column(
         modifier = Modifier
             .navigationBarsPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        StarRow(earned = result.stars, size = 44.dp)
-        Spacer(Modifier.height(16.dp))
+        Mascot(mood = PebbleMood.CHEER, size = 112.dp)
+        PoppingStars(earned = result.stars)
+        Spacer(Modifier.height(10.dp))
         Text(
             text = when {
                 result.isDaily -> stringResource(R.string.daily_cleared)
                 result.hasNextLevel -> stringResource(R.string.level_complete, result.levelNumber)
                 else -> stringResource(R.string.all_100_complete)
             },
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineLarge,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(6.dp))
         Text(
-            text = stringResource(R.string.result_moves, result.moves, result.parMoves),
+            text = when {
+                result.isDaily -> stringResource(R.string.pebble_daily_done)
+                result.stars >= 3 -> stringResource(R.string.pebble_three_stars)
+                result.stars == 2 -> stringResource(R.string.pebble_two_stars)
+                else -> stringResource(R.string.pebble_one_star)
+            },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        val notes = buildList {
-            if (result.isNewBest) add(stringResource(R.string.new_best_badge))
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ResultStat(stringResource(R.string.moves_title), "${result.moves}", Sky)
+            ResultStat(stringResource(R.string.par_title), "${result.parMoves}", Mint)
+            if (result.isNewBest) ResultStat(stringResource(R.string.best_label), stringResource(R.string.new_short), Sunny)
             if (result.isDaily && result.dailyStreak > 0) {
-                add(
-                    if (result.dailyStreak == 1) stringResource(R.string.streak_one_day)
-                    else stringResource(R.string.streak_days, result.dailyStreak)
+                ResultStat(
+                    stringResource(R.string.daily_rift),
+                    stringResource(R.string.streak_pill, result.dailyStreak),
+                    Tangerine
                 )
             }
         }
-        if (notes.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = notes.joinToString("  ·  "),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.tertiary,
-                textAlign = TextAlign.Center
-            )
-        }
         if (result.hintsUsed > 0) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.hint_capped, PlayUiState.MAX_STARS_WITH_HINT),
                 style = MaterialTheme.typography.bodySmall,
@@ -573,39 +542,138 @@ private fun ResultContent(
                 textAlign = TextAlign.Center
             )
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         if (result.hasNextLevel) {
-            Button(
+            ChunkyButton(
                 onClick = onNextLevel,
+                colors = ChunkyColors.candy(Mint),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(60.dp)
                     .testTag("next_level_button")
             ) {
-                Text(stringResource(R.string.next_level_number, result.levelNumber + 1))
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.continue_label).uppercase(), style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedButton(
+            ChunkyButton(
                 onClick = onReplay,
-                modifier = Modifier.weight(1f).height(48.dp).testTag("replay_level_button")
+                colors = ChunkyColors.neutral(),
+                modifier = Modifier.weight(1f).height(54.dp).testTag("replay_level_button")
             ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.replay))
+                Text(stringResource(R.string.replay).uppercase())
             }
-            TextButton(
+            ChunkyButton(
                 onClick = onLevels,
-                modifier = Modifier.weight(1f).height(48.dp).testTag("overlay_levels_button")
+                colors = ChunkyColors.neutral(),
+                modifier = Modifier.weight(1f).height(54.dp).testTag("overlay_levels_button")
             ) {
                 Text(
-                    if (result.isDaily) stringResource(R.string.home) else stringResource(R.string.all_levels)
+                    (if (result.isDaily) stringResource(R.string.home) else stringResource(R.string.all_levels)).uppercase()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultStat(label: String, value: String, color: Color) {
+    Column(
+        modifier = Modifier
+            .background(color, RoundedCornerShape(16.dp))
+            .padding(start = 3.dp, end = 3.dp, bottom = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+        )
+        Box(
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(13.dp))
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = value, style = MaterialTheme.typography.titleMedium, color = com.example.ui.theme.lipFor(color))
+        }
+    }
+}
+
+/** Stars pop in one after another with a small overshoot. */
+@Composable
+private fun PoppingStars(earned: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+        for (i in 1..3) {
+            val scale = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                scale.animateTo(1f, tween(360, delayMillis = 120 + i * 140, easing = PopEasing))
+            }
+            val got = i <= earned
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = null,
+                tint = if (got) StarYellow else MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier
+                    .size(if (i == 2) 58.dp else 48.dp)
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    }
+            )
+        }
+    }
+}
+
+/** A one-time burst of flat confetti from behind Pebble that arcs out, falls and fades. */
+@Composable
+private fun Confetti(modifier: Modifier = Modifier) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(1800, easing = LinearEasing)) }
+    val colors = listOf(Coral, Mint, Sunny, Sky, Berry, Tangerine)
+    val pieces = remember {
+        val rnd = java.util.Random(7)
+        List(28) {
+            val angle = Math.toRadians((-165 + rnd.nextFloat() * 150).toDouble())
+            val speed = 0.55f + rnd.nextFloat() * 0.6f
+            floatArrayOf(
+                (cos(angle) * speed).toFloat(),   // velocity x (widths per second)
+                (sin(angle) * speed).toFloat(),   // velocity y (heights per second)
+                rnd.nextFloat() * 360f,           // spin
+                rnd.nextInt(6).toFloat(),         // colour
+                if (rnd.nextBoolean()) 1f else 0f // circle or ribbon
+            )
+        }
+    }
+    Canvas(modifier = modifier) {
+        val t = progress.value
+        if (t <= 0f || t >= 1f) return@Canvas
+        val seconds = t * 1.8f
+        val fade = if (t > 0.6f) (1f - t) / 0.4f else 1f
+        val origin = Offset(size.width / 2f, 82.dp.toPx())
+        val gravity = 0.9f
+        pieces.forEach { p ->
+            val x = origin.x + p[0] * seconds * size.width * 0.6f
+            val y = origin.y + (p[1] * seconds + 0.5f * gravity * seconds * seconds) * size.height * 0.45f
+            val color = colors[p[3].toInt()].copy(alpha = fade)
+            if (p[4] == 1f) {
+                drawCircle(color, 5.dp.toPx(), Offset(x, y))
+            } else {
+                val squash = kotlin.math.abs(cos(Math.toRadians((p[2] + t * 720f).toDouble())).toFloat()).coerceAtLeast(0.3f)
+                val w = 12.dp.toPx()
+                val h = 7.dp.toPx() * squash
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(x - w / 2f, y - h / 2f),
+                    size = Size(w, h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f)
                 )
             }
         }

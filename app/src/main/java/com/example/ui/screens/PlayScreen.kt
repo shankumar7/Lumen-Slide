@@ -614,13 +614,13 @@ private fun PoppingStars(earned: Int) {
         for (i in 1..3) {
             val scale = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
-                scale.animateTo(1f, tween(360, delayMillis = 120 + i * 140, easing = PopEasing))
+                scale.animateTo(1f, tween(300, delayMillis = 60 + i * 110, easing = PopEasing))
             }
             val got = i <= earned
             Icon(
                 imageVector = Icons.Rounded.Star,
                 contentDescription = null,
-                tint = if (got) StarYellow else MaterialTheme.colorScheme.surfaceContainerHighest,
+                tint = if (got) StarYellow else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                 modifier = Modifier
                     .size(if (i == 2) 58.dp else 48.dp)
                     .graphicsLayer {

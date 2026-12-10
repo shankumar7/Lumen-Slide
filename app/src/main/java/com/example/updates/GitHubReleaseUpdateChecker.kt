@@ -19,8 +19,8 @@ sealed interface ReleaseCheckResult {
     data class UpToDate(val latestVersion: String) : ReleaseCheckResult
 }
 
-class GitHubReleaseUpdateChecker {
-    suspend fun check(currentVersion: String): ReleaseCheckResult = withContext(Dispatchers.IO) {
+open class GitHubReleaseUpdateChecker {
+    open suspend fun check(currentVersion: String): ReleaseCheckResult = withContext(Dispatchers.IO) {
         val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000

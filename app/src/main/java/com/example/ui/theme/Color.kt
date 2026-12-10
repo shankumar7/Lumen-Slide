@@ -3,6 +3,7 @@ package com.example.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 // Playful palette: warm paper grounds and flat candy colours. Every bright colour has a darker
 // "lip" shade used for the chunky 3D edge under buttons and cards. No gradients: see DESIGN.md.
@@ -75,6 +76,16 @@ fun lipFor(color: Color): Color = when (color) {
         blue = color.blue * 0.8f,
         alpha = color.alpha
     )
+}
+
+/**
+ * Text and icon colour for content drawn on a bright candy [face]. White only when it reads
+ * clearly (4.5:1); otherwise a deep ink of the same hue, so labels never blend into the fill.
+ */
+fun inkOn(face: Color): Color {
+    val white = (1.05f) / (face.luminance() + 0.05f)
+    if (white >= 4.5f) return Color.White
+    return Color(red = face.red * 0.26f, green = face.green * 0.26f, blue = face.blue * 0.26f, alpha = 1f)
 }
 
 /** Colours used to draw the board and tile glyphs. */

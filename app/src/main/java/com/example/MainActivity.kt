@@ -1,6 +1,9 @@
 package com.example
 
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -17,11 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.DailyRepository
 import com.example.data.GameDatabase
 import com.example.data.ProgressRepository
+import com.example.data.RewardsRepository
 import com.example.game.Chapter
 import com.example.ui.AppScreen
 import com.example.ui.GameViewModel
@@ -47,6 +53,8 @@ class MainActivity : ComponentActivity() {
         val repository = ProgressRepository(database.levelProgressDao())
         val dailyRepository = DailyRepository(applicationContext)
         val updateDownloader = HttpApkDownloader(applicationContext)
+        val rewardsRepository = RewardsRepository(applicationContext)
+        val appContext = applicationContext
 
         setContent {
             LumenSlideTheme {
@@ -54,6 +62,8 @@ class MainActivity : ComponentActivity() {
                     repository = repository,
                     dailyRepository = dailyRepository,
                     updateDownloader = updateDownloader,
+                    rewardsRepository = rewardsRepository,
+                    canAutoDownload = { isUnmeteredNetwork(appContext) },
                     onOpenRelease = { url ->
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     },
@@ -64,24 +74,41 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** True on Wi-Fi or another network that is not billed by the megabyte. */
+private fun isUnmeteredNetwork(context: Context): Boolean {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+}
+
 @Composable
 fun LumenSlideApp(
     repository: ProgressRepository,
     dailyRepository: DailyRepository,
     updateDownloader: UpdateDownloader,
+    rewardsRepository: RewardsRepository,
+    canAutoDownload: () -> Boolean,
     onOpenRelease: (String) -> Unit,
     onInstallUpdate: (String) -> Unit
 ) {
-    val factory = remember(repository, dailyRepository, updateDownloader) {
-        GameViewModel.Factory(repository, dailyRepository, updateDownloader)
+    val factory = remember(repository, dailyRepository, updateDownloader, rewardsRepository) {
+        GameViewModel.Factory(
+            repository = repository,
+            dailyRepository = dailyRepository,
+            updateDownloader = updateDownloader,
+            rewardsRepository = rewardsRepository,
+            canAutoDownload = canAutoDownload
+        )
     }
     val viewModel: GameViewModel = viewModel(factory = factory)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAppResumed() }
 
     val screen by viewModel.screen.collectAsStateWithLifecycle()
     val overallProgress by viewModel.overallProgress.collectAsStateWithLifecycle()
     val playState by viewModel.playState.collectAsStateWithLifecycle()
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
     val dailyProgress by viewModel.dailyProgress.collectAsStateWithLifecycle()
+    val rewards by viewModel.rewards.collectAsStateWithLifecycle()
 
     AnimatedContent(
         targetState = screen,
@@ -98,6 +125,7 @@ fun LumenSlideApp(
                     overallProgress = overallProgress,
                     dailyProgress = dailyProgress,
                     updateCheck = updateCheck,
+                    rewards = rewards,
                     onContinuePlay = { levelNum -> viewModel.startLevel(levelNum, fromLevelSelect = false) },
                     onPlayDaily = { viewModel.startDaily() },
                     onOpenLevelSelect = { chapterIdx -> viewModel.openLevelSelect(chapterIdx) },

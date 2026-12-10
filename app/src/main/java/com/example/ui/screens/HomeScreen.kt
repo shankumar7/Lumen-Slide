@@ -55,12 +55,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.DailyProgress
+import com.example.data.RewardsState
 import com.example.game.Chapter
 import com.example.game.TileType
 import com.example.ui.OverallProgressUiState
 import com.example.ui.UpdateCheckStatus
 import com.example.ui.UpdateCheckUiState
 import com.example.ui.components.Badge
+import com.example.ui.components.BadgeShelf
+import com.example.ui.components.RankCard
+import com.example.ui.components.XpPill
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.ChunkyCard
 import com.example.ui.components.ChunkyColors
@@ -80,12 +84,15 @@ import com.example.ui.theme.SunnySoft
 import com.example.ui.theme.Tangerine
 import com.example.ui.theme.lipFor
 import kotlin.math.roundToInt
+import com.example.ui.theme.inkOn
+import com.example.ui.theme.accentText
 
 @Composable
 fun HomeScreen(
     overallProgress: OverallProgressUiState,
     dailyProgress: DailyProgress,
     updateCheck: UpdateCheckUiState,
+    rewards: RewardsState = RewardsState(),
     onContinuePlay: (Int) -> Unit,
     onPlayDaily: () -> Unit,
     onOpenLevelSelect: (Int) -> Unit,
@@ -121,6 +128,7 @@ fun HomeScreen(
                     TopStats(
                         streak = dailyProgress.currentStreak,
                         stars = overallProgress.totalStars,
+                        xp = rewards.totalXp,
                         menuOpen = menuOpen,
                         onMenuOpen = { menuOpen = it },
                         onHelp = { showHowToPlay = true },
@@ -162,8 +170,22 @@ fun HomeScreen(
 
                 if (updateCheck.hasUpdate) {
                     item(key = "update") {
-                        UpdateCard(state = updateCheck, onOpen = { showUpdateDialog = true })
+                        UpdateCard(
+                            state = updateCheck,
+                            onOpen = {
+                                val path = updateCheck.downloadedApkPath
+                                if (updateCheck.status == UpdateCheckStatus.READY_TO_INSTALL && path != null) {
+                                    onInstallUpdate(path)
+                                } else {
+                                    showUpdateDialog = true
+                                }
+                            }
+                        )
                     }
+                }
+
+                item(key = "rank") {
+                    RankCard(rewards = rewards)
                 }
 
                 item(key = "daily") {
@@ -172,6 +194,10 @@ fun HomeScreen(
 
                 item(key = "journey") {
                     JourneyCard(progress = overallProgress)
+                }
+
+                item(key = "badges") {
+                    BadgeShelf(earned = rewards.badges)
                 }
 
                 item(key = "chapters_header") {
@@ -241,6 +267,7 @@ fun HomeScreen(
 private fun TopStats(
     streak: Int,
     stars: Int,
+    xp: Int,
     menuOpen: Boolean,
     onMenuOpen: (Boolean) -> Unit,
     onHelp: () -> Unit,
@@ -264,13 +291,14 @@ private fun TopStats(
             Text(
                 text = "$streak",
                 style = MaterialTheme.typography.titleMedium,
-                color = if (streak > 0) Tangerine else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (streak > 0) accentText(Tangerine) else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         StatPill {
             Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(22.dp))
-            Text(text = "$stars", style = MaterialTheme.typography.titleMedium, color = lipFor(Sunny))
+            Text(text = "$stars", style = MaterialTheme.typography.titleMedium, color = accentText(Sunny))
         }
+        XpPill(xp = xp)
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onHelp, modifier = Modifier.testTag("how_to_play_button")) {
             Icon(
@@ -324,7 +352,7 @@ private fun ContinueCard(
                             text = stringResource(R.string.chapter_number, chapter.index + 1).uppercase() +
                                 "  ·  " + chapter.title.uppercase(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = inkOn(accent).copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -336,11 +364,11 @@ private fun ContinueCard(
                                 stringResource(R.string.level_label, nextLevel)
                             },
                             style = MaterialTheme.typography.displaySmall,
-                            color = Color.White
+                            color = inkOn(accent)
                         )
                     }
                     Badge(color = Color.White.copy(alpha = 0.22f), modifier = Modifier.size(64.dp), shape = RoundedCornerShape(20.dp)) {
-                        TileGlyph(type = chapterGlyph(chapter), size = 40.dp, tint = Color.White)
+                        TileGlyph(type = chapterGlyph(chapter), size = 40.dp, tint = inkOn(accent))
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -355,12 +383,12 @@ private fun ContinueCard(
                 Text(
                     text = stringResource(R.string.chapter_cleared_short, clearedInChapter, range.count()),
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White
+                    color = inkOn(accent)
                 )
                 Spacer(Modifier.height(16.dp))
                 ChunkyButton(
                     onClick = onPlay,
-                    colors = ChunkyColors(face = Color.White, lip = lipFor(accent).copy(alpha = 0.55f), content = lipFor(accent)),
+                    colors = ChunkyColors(face = Color.White, lip = lipFor(accent).copy(alpha = 0.55f), content = inkOn(accent)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(58.dp)
@@ -403,12 +431,16 @@ private fun UpdateCard(state: UpdateCheckUiState, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Badge(color = Sunny, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color.White)
+                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = inkOn(Sunny))
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.update_ready_title, state.latestVersion.orEmpty()),
+                    text = if (state.status == UpdateCheckStatus.READY_TO_INSTALL) {
+                        stringResource(R.string.update_installable_title, state.latestVersion.orEmpty())
+                    } else {
+                        stringResource(R.string.update_ready_title, state.latestVersion.orEmpty())
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     color = Color(0xFF3D2A00)
                 )
@@ -465,7 +497,7 @@ private fun DailyRiftCard(progress: DailyProgress, onPlay: () -> Unit) {
                         Text(
                             text = stringResource(R.string.streak_pill, progress.currentStreak),
                             style = MaterialTheme.typography.labelMedium,
-                            color = Tangerine
+                            color = accentText(Tangerine)
                         )
                     }
                 }
@@ -542,7 +574,7 @@ private fun ChapterCard(chapter: Chapter, progress: OverallProgressUiState, onCl
                 TileGlyph(
                     type = chapterGlyph(chapter),
                     size = 36.dp,
-                    tint = if (unlocked) Color.White else MaterialTheme.colorScheme.outline
+                    tint = if (unlocked) inkOn(chapter.accentColor) else MaterialTheme.colorScheme.outline
                 )
             }
             Spacer(Modifier.width(14.dp))

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.luminance
 
 private val LightScheme = lightColorScheme(
     primary = Coral,
@@ -111,3 +112,15 @@ fun LumenSlideTheme(
         )
     }
 }
+
+/**
+ * A candy colour used as text on the page background. The bright tone reads well on the dark
+ * theme; on light paper it is deepened so it keeps at least 4.5:1 contrast.
+ */
+@Composable
+fun accentText(color: Color): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        color
+    } else {
+        Color(red = color.red * 0.5f, green = color.green * 0.5f, blue = color.blue * 0.5f, alpha = color.alpha)
+    }

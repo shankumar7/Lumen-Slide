@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.lipFor
+import com.example.ui.theme.inkOn
 
 /*
  * Chunky, tactile surfaces: every button and card sits on a darker "lip" that reads as a 3D edge.
@@ -48,7 +49,7 @@ private val PressEasingMs = 90
 /** Colours for a chunky button. Use [ChunkyColors.candy] for the bright filled kind. */
 data class ChunkyColors(val face: Color, val lip: Color, val content: Color, val border: Color? = null) {
     companion object {
-        fun candy(color: Color, content: Color = Color.White) = ChunkyColors(color, lipFor(color), content)
+        fun candy(color: Color, content: Color = inkOn(color)) = ChunkyColors(color, lipFor(color), content)
 
         @Composable
         fun neutral(): ChunkyColors = ChunkyColors(

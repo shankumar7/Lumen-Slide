@@ -5,6 +5,14 @@ import com.example.data.DailyRepository
 import com.example.data.LevelProgressDao
 import com.example.data.LevelProgressEntity
 import com.example.data.ProgressRepository
+import com.example.data.RewardsRepository
+import com.example.game.Badge
+import com.example.game.RewardKind
+import com.example.ui.UpdateCheckStatus
+import com.example.updates.GitHubReleaseUpdateChecker
+import com.example.updates.ReleaseCheckResult
+import com.example.updates.UpdateDownloader
+import java.io.File
 import com.example.game.Direction
 import com.example.game.GridPos
 import com.example.game.PuzzleLevel
@@ -144,6 +152,87 @@ class GameViewModelTest {
         assertEquals(1, completion.dailyStreak)
         assertEquals(1, vm.dailyProgress.value.currentStreak)
         assertTrue(vm.dailyProgress.value.completedToday)
+    }
+
+    @Test
+    fun clearsEarnXpRanksAndBadges() {
+        val rewards = RewardsRepository(FakePrefs())
+        val vm = GameViewModel(
+            progressRepository = ProgressRepository(FakeDao()),
+            dailyRepository = DailyRepository(FakePrefs()),
+            rewardsRepository = rewards
+        )
+        vm.startLevel(1)
+        val level = vm.playState.value.level
+        val solution = requireNotNull(PuzzlePhysics.solveOptimal(level))
+
+        solution.forEach { vm.swipe(it) }
+        val first = requireNotNull(awaitNotNull { vm.playState.value.completion?.reward })
+        // First clear 20 + 3 stars 30 + on par 10 + no hint 5.
+        assertEquals(65, first.total)
+        assertEquals(listOf(Badge.FIRST_SLIDE), first.newBadges)
+        assertFalse(first.rankedUp)
+
+        // A second perfect first clear continues the combo and crosses into rank 2 (100 XP).
+        vm.startLevel(2)
+        PuzzlePhysics.solveOptimal(vm.playState.value.level)!!.forEach { vm.swipe(it) }
+        val second = requireNotNull(awaitNotNull { vm.playState.value.completion?.reward })
+        assertEquals(5, second.lines.single { it.kind == RewardKind.COMBO }.points)
+        assertTrue("crossing 100 XP should rank up", second.rankedUp)
+
+        // Replaying an already perfect level pays only the small replay bonus.
+        vm.startLevel(1)
+        solution.forEach { vm.swipe(it) }
+        val replay = requireNotNull(awaitNotNull { vm.playState.value.completion?.reward })
+        assertEquals(5, replay.total)
+        assertEquals(first.total + second.total + replay.total, rewards.state.value.totalXp)
+        assertEquals(rewards.state.value.totalXp, vm.rewards.value.totalXp)
+    }
+
+    @Test
+    fun newReleaseDownloadsByItselfOnUnmeteredNetworks() {
+        val apk = File.createTempFile("LumenSlide-9.9.9", ".apk").apply { deleteOnExit() }
+        var downloads = 0
+        val checker = object : GitHubReleaseUpdateChecker() {
+            override suspend fun check(currentVersion: String) = ReleaseCheckResult.UpdateAvailable(
+                version = "9.9.9",
+                releaseUrl = "https://github.com/shankumar7/Lumen-Slide/releases/tag/v9.9.9",
+                releaseNotes = null,
+                apkUrl = "https://github.com/shankumar7/Lumen-Slide/releases/download/v9.9.9/LumenSlide.apk",
+                apkSizeBytes = 1L
+            )
+        }
+        val downloader = UpdateDownloader { _, _, onProgress ->
+            downloads++
+            onProgress(1f)
+            apk
+        }
+        val vm = GameViewModel(
+            progressRepository = ProgressRepository(FakeDao()),
+            dailyRepository = DailyRepository(FakePrefs()),
+            updateDownloader = downloader,
+            releaseUpdateChecker = checker,
+            canAutoDownload = { true }
+        )
+        val ready = awaitNotNull {
+            vm.updateCheck.value.takeIf { it.status == UpdateCheckStatus.READY_TO_INSTALL }
+        }
+        assertNotNull("update should be downloaded without a tap on Wi-Fi", ready)
+        assertEquals(apk.absolutePath, ready!!.downloadedApkPath)
+        assertEquals(1, downloads)
+
+        val metered = GameViewModel(
+            progressRepository = ProgressRepository(FakeDao()),
+            dailyRepository = DailyRepository(FakePrefs()),
+            updateDownloader = downloader,
+            releaseUpdateChecker = checker,
+            canAutoDownload = { false }
+        )
+        val available = awaitNotNull {
+            metered.updateCheck.value.takeIf { it.status == UpdateCheckStatus.AVAILABLE }
+        }
+        assertNotNull("on mobile data the update waits for a tap", available)
+        assertEquals(1, downloads)
     }
 
     // --- helpers -----------------------------------------------------------------------------

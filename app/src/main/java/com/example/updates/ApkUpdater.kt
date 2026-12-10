@@ -27,10 +27,16 @@ class HttpApkDownloader(context: Context) : UpdateDownloader {
             "Refusing to download an update from outside the Lumen Slide releases"
         }
         updatesDir.mkdirs()
-        // Only one downloaded update is kept around.
-        updatesDir.listFiles()?.forEach { it.delete() }
         val target = File(updatesDir, "LumenSlide-$version.apk")
         val partial = File(updatesDir, "LumenSlide-$version.apk.part")
+        // A finished download is only ever renamed into place, so an existing target is complete:
+        // a background download on Wi-Fi earlier means the update is ready without fetching again.
+        if (target.isFile && target.length() > 0) {
+            onProgress(1f)
+            return@withContext target
+        }
+        // Only one downloaded update is kept around.
+        updatesDir.listFiles()?.forEach { it.delete() }
 
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000

@@ -91,6 +91,13 @@ import com.example.ui.theme.SunnySoft
 import com.example.ui.theme.Tangerine
 import kotlin.math.cos
 import kotlin.math.sin
+import com.example.ui.components.RewardPanel
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.theme.inkOn
+import com.example.ui.theme.accentText
 
 private val SheetEnterEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
@@ -137,6 +144,9 @@ fun PlayScreen(
         else -> PebbleMood.HAPPY
     }
 
+    // No Scaffold here, so set the content colour ourselves: otherwise plain Text falls back
+    // to black and disappears on the dark theme.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -257,6 +267,7 @@ fun PlayScreen(
             onLevels = onOpenLevelSelect
         )
     }
+    }
 }
 
 /** Close button, a moves-versus-par bar, and the level grid shortcut. */
@@ -289,7 +300,7 @@ private fun TopProgress(state: PlayUiState, onBack: () -> Unit, onOpenLevelSelec
         Text(
             text = stringResource(R.string.moves_of_par, state.moves, level.parMoves),
             style = MaterialTheme.typography.labelLarge,
-            color = if (state.moves > level.parMoves) Coral else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (state.moves > level.parMoves) accentText(Coral) else MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (!level.isDaily) {
             IconButton(onClick = onOpenLevelSelect, modifier = Modifier.testTag("play_level_grid_button")) {
@@ -315,11 +326,11 @@ private fun InfoPills(state: PlayUiState, bestMoves: Int?) {
     ) {
         val accent = level.chapter.accentColor
         StatPill(color = accent, edge = com.example.ui.theme.lipFor(accent)) {
-            TileGlyph(type = chapterGlyph(level.chapter), size = 18.dp, tint = Color.White)
+            TileGlyph(type = chapterGlyph(level.chapter), size = 18.dp, tint = inkOn(accent))
             Text(
                 text = if (level.isDaily) stringResource(R.string.daily_rift) else stringResource(R.string.level_label, level.levelNumber),
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White
+                color = inkOn(accent)
             )
         }
         StatPill {
@@ -426,7 +437,7 @@ private fun PadButton(
     ChunkyButton(
         onClick = onClick,
         enabled = enabled,
-        colors = if (highlighted) ChunkyColors.candy(Sunny, Color(0xFF3D2A00)) else ChunkyColors.candy(Sky),
+        colors = if (highlighted) ChunkyColors.candy(Sunny) else ChunkyColors.candy(Sky),
         contentPadding = PaddingValues(0.dp),
         lip = 5.dp,
         modifier = modifier.height(64.dp)
@@ -478,7 +489,9 @@ private fun ResultSheet(
                     .testTag("level_complete_card")
             ) {
                 Confetti(modifier = Modifier.matchParentSize())
-                ResultContent(result, onReplay, onNextLevel, onLevels)
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                    ResultContent(result, onReplay, onNextLevel, onLevels)
+                }
             }
         }
     }
@@ -491,13 +504,15 @@ private fun ResultContent(
     onNextLevel: () -> Unit,
     onLevels: () -> Unit
 ) {
+    val reward = result.reward
     Column(
         modifier = Modifier
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Mascot(mood = PebbleMood.CHEER, size = 112.dp)
+        Mascot(mood = PebbleMood.CHEER, size = if (reward != null) 84.dp else 112.dp)
         PoppingStars(earned = result.stars)
         Spacer(Modifier.height(10.dp))
         Text(
@@ -507,6 +522,7 @@ private fun ResultContent(
                 else -> stringResource(R.string.all_100_complete)
             },
             style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
         Text(
@@ -532,6 +548,10 @@ private fun ResultContent(
                     Tangerine
                 )
             }
+        }
+        if (reward != null) {
+            Spacer(Modifier.height(16.dp))
+            RewardPanel(outcome = reward)
         }
         if (result.hintsUsed > 0) {
             Spacer(Modifier.height(10.dp))
@@ -593,7 +613,7 @@ private fun ResultStat(label: String, value: String, color: Color) {
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
+            color = inkOn(color),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
         )
         Box(
@@ -602,7 +622,7 @@ private fun ResultStat(label: String, value: String, color: Color) {
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = value, style = MaterialTheme.typography.titleMedium, color = com.example.ui.theme.lipFor(color))
+            Text(text = value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -610,13 +630,16 @@ private fun ResultStat(label: String, value: String, color: Color) {
 /** Stars pop in one after another with a small overshoot. */
 @Composable
 private fun PoppingStars(earned: Int) {
+    val haptics = LocalHapticFeedback.current
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         for (i in 1..3) {
             val scale = remember { Animatable(0f) }
+            val got = i <= earned
             LaunchedEffect(Unit) {
                 scale.animateTo(1f, tween(300, delayMillis = 60 + i * 110, easing = PopEasing))
+                // A small tick for every star earned.
+                if (got) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
-            val got = i <= earned
             Icon(
                 imageVector = Icons.Rounded.Star,
                 contentDescription = null,

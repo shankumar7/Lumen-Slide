@@ -9,6 +9,11 @@ import com.example.data.DailyProgress
 import com.example.data.DailyRepository
 import com.example.data.LevelProgressEntity
 import com.example.data.ProgressRepository
+import com.example.data.RewardOutcome
+import com.example.data.RewardsRepository
+import com.example.data.RewardsState
+import com.example.game.BadgeStats
+import com.example.game.Rewards
 import com.example.game.Chapter
 import com.example.game.Direction
 import com.example.game.GridPos
@@ -24,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -51,7 +57,9 @@ data class LevelCompletion(
     val hasNextLevel: Boolean,
     val hintsUsed: Int = 0,
     val isDaily: Boolean = false,
-    val dailyStreak: Int = 0
+    val dailyStreak: Int = 0,
+    /** Points, rank and badges from this clear; null when rewards are not wired in. */
+    val reward: RewardOutcome? = null
 )
 
 data class PlayUiState(
@@ -124,7 +132,11 @@ class GameViewModel(
     private val progressRepository: ProgressRepository,
     private val dailyRepository: DailyRepository,
     private val updateDownloader: UpdateDownloader? = null,
-    private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
+    private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker(),
+    private val rewardsRepository: RewardsRepository? = null,
+    /** True when a release may download on its own (an unmetered network such as Wi-Fi). */
+    private val canAutoDownload: () -> Boolean = { false },
+    private val clock: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
     private val _screen = MutableStateFlow<AppScreen>(AppScreen.Home)
@@ -161,10 +173,23 @@ class GameViewModel(
     private val _updateCheck = MutableStateFlow(UpdateCheckUiState())
     val updateCheck: StateFlow<UpdateCheckUiState> = _updateCheck.asStateFlow()
 
+    val rewards: StateFlow<RewardsState> = rewardsRepository?.state ?: MutableStateFlow(RewardsState())
+
     private var returnToLevelSelectChapter: Int? = null
+
+    /** Perfect (3-star) clears in a row this session; a lower result breaks the chain. */
+    private var perfectCombo = 0
+
+    private var lastUpdateCheckAt = 0L
 
     init {
         checkForUpdates()
+    }
+
+    /** Called when the app comes back to the foreground: refreshes today's goal and re-checks releases now and then. */
+    fun onAppResumed() {
+        rewardsRepository?.refresh(DailyRepository.currentEpochDay(clock()))
+        if (clock() - lastUpdateCheckAt >= UPDATE_RECHECK_MILLIS) checkForUpdates()
     }
 
     fun checkForUpdates() {
@@ -173,6 +198,7 @@ class GameViewModel(
             status == UpdateCheckStatus.DOWNLOADING ||
             status == UpdateCheckStatus.READY_TO_INSTALL
         ) return
+        lastUpdateCheckAt = clock()
         _updateCheck.update { it.copy(status = UpdateCheckStatus.CHECKING) }
         viewModelScope.launch {
             _updateCheck.value = try {
@@ -194,6 +220,13 @@ class GameViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 UpdateCheckUiState(status = UpdateCheckStatus.FAILED)
+            }
+            // Over-the-air: on Wi-Fi the new version downloads quietly, so it is one tap to install.
+            val checked = _updateCheck.value
+            if (checked.status == UpdateCheckStatus.AVAILABLE && checked.canDownloadInApp &&
+                updateDownloader != null && runCatching(canAutoDownload).getOrDefault(false)
+            ) {
+                downloadUpdate()
             }
         }
     }
@@ -353,6 +386,17 @@ class GameViewModel(
 
             viewModelScope.launch {
                 val dailyDay = level.dailyEpochDay
+                val previousStars: Int?
+                if (dailyDay != null) {
+                    val daily = dailyRepository.progress.value
+                    previousStars = if (daily.completedToday) daily.starsToday else null
+                } else {
+                    previousStars = progressRepository.progressByLevel.first()[levelNum]?.stars
+                }
+                val firstClear = previousStars == null
+                // Perfect first clears build a combo; anything less breaks it; replays leave it alone.
+                if (firstClear) perfectCombo = if (stars >= 3) perfectCombo + 1 else 0
+                val combo = if (firstClear) perfectCombo else 0
                 val isNewBest = if (dailyDay != null) {
                     withContext(Dispatchers.IO) {
                         dailyRepository.recordCompletion(dailyDay, newMoves, stars)
@@ -364,6 +408,17 @@ class GameViewModel(
                         stars = stars
                     )
                 }
+                val reward = awardPoints(
+                    stars = stars,
+                    previousStars = previousStars ?: 0,
+                    moves = newMoves,
+                    par = par,
+                    hintsUsed = hintsUsed,
+                    firstClear = firstClear,
+                    isNewBest = isNewBest,
+                    combo = combo,
+                    isDaily = dailyDay != null
+                )
                 _playState.update { state ->
                     if (state.level === level && state.isSolved) {
                         state.copy(
@@ -376,7 +431,8 @@ class GameViewModel(
                                 hasNextLevel = dailyDay == null && levelNum < Chapter.TOTAL_LEVELS,
                                 hintsUsed = hintsUsed,
                                 isDaily = dailyDay != null,
-                                dailyStreak = if (dailyDay != null) dailyRepository.progress.value.currentStreak else 0
+                                dailyStreak = if (dailyDay != null) dailyRepository.progress.value.currentStreak else 0,
+                                reward = reward
                             )
                         )
                     } else state
@@ -400,6 +456,53 @@ class GameViewModel(
                     isHazardAlert = false
                 )
             }
+        }
+    }
+
+    /** Adds the points for one clear. Points are a bonus: if saving fails, the result still shows. */
+    private suspend fun awardPoints(
+        stars: Int,
+        previousStars: Int,
+        moves: Int,
+        par: Int,
+        hintsUsed: Int,
+        firstClear: Boolean,
+        isNewBest: Boolean,
+        combo: Int,
+        isDaily: Boolean
+    ): RewardOutcome? {
+        val rewards = rewardsRepository ?: return null
+        return try {
+            val lines = Rewards.pointsFor(
+                stars = stars,
+                previousStars = previousStars,
+                moves = moves,
+                par = par,
+                hintsUsed = hintsUsed,
+                firstClear = firstClear,
+                isNewBest = isNewBest,
+                combo = combo,
+                isDaily = isDaily
+            )
+            val progress = progressRepository.progressByLevel.first()
+            val starsByLevel = progress.mapValues { it.value.stars }
+            val longestStreak = dailyRepository.progress.value.longestStreak
+            withContext(Dispatchers.IO) {
+                rewards.award(lines, DailyRepository.currentEpochDay(clock()), combo) { xp, bestCombo ->
+                    BadgeStats(
+                        levelsCleared = progress.size,
+                        threeStarLevels = starsByLevel.count { it.value >= 3 },
+                        hasPerfectChapter = Rewards.hasPerfectChapter(starsByLevel),
+                        bestCombo = bestCombo,
+                        longestDailyStreak = longestStreak,
+                        totalXp = xp
+                    )
+                }
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -493,7 +596,11 @@ class GameViewModel(
     fun resetAllProgress() {
         viewModelScope.launch {
             progressRepository.resetAllProgress()
-            withContext(Dispatchers.IO) { dailyRepository.reset() }
+            withContext(Dispatchers.IO) {
+                dailyRepository.reset()
+                rewardsRepository?.reset()
+            }
+            perfectCombo = 0
         }
     }
 
@@ -506,16 +613,29 @@ class GameViewModel(
         )
     }
 
+    private companion object {
+        const val UPDATE_RECHECK_MILLIS = 3 * 60 * 60 * 1000L
+    }
+
     class Factory(
         private val repository: ProgressRepository,
         private val dailyRepository: DailyRepository,
         private val updateDownloader: UpdateDownloader? = null,
-        private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker()
+        private val releaseUpdateChecker: GitHubReleaseUpdateChecker = GitHubReleaseUpdateChecker(),
+        private val rewardsRepository: RewardsRepository? = null,
+        private val canAutoDownload: () -> Boolean = { false }
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(GameViewModel::class.java)) {
-                return GameViewModel(repository, dailyRepository, updateDownloader, releaseUpdateChecker) as T
+                return GameViewModel(
+                    repository,
+                    dailyRepository,
+                    updateDownloader,
+                    releaseUpdateChecker,
+                    rewardsRepository,
+                    canAutoDownload
+                ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

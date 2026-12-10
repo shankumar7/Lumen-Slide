@@ -64,6 +64,8 @@ import com.example.ui.components.TileGlyph
 import com.example.ui.components.chapterGlyph
 import com.example.ui.theme.lipFor
 import kotlin.math.sin
+import com.example.ui.theme.inkOn
+import com.example.ui.theme.accentText
 
 @Composable
 fun LevelSelectScreen(
@@ -186,7 +188,7 @@ private fun ChapterChips(selected: Chapter, onSelect: (Int) -> Unit) {
                 TileGlyph(
                     type = chapterGlyph(item),
                     size = 22.dp,
-                    tint = if (isSelected) Color.White else item.accentColor
+                    tint = if (isSelected) inkOn(item.accentColor) else item.accentColor
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(item.title, style = MaterialTheme.typography.labelLarge)
@@ -208,13 +210,13 @@ private fun ChapterBanner(chapter: Chapter, progress: Map<Int, LevelProgressEnti
                     Text(
                         text = stringResource(R.string.chapter_number, chapter.index + 1).uppercase(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.9f)
+                        color = inkOn(accent).copy(alpha = 0.85f)
                     )
-                    Text(chapter.title, style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                    Text(chapter.subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.92f))
+                    Text(chapter.title, style = MaterialTheme.typography.headlineMedium, color = inkOn(accent))
+                    Text(chapter.subtitle, style = MaterialTheme.typography.bodyMedium, color = inkOn(accent).copy(alpha = 0.9f))
                 }
                 Badge(color = Color.White.copy(alpha = 0.22f), modifier = Modifier.size(60.dp), shape = RoundedCornerShape(18.dp)) {
-                    TileGlyph(type = chapterGlyph(chapter), size = 38.dp, tint = Color.White)
+                    TileGlyph(type = chapterGlyph(chapter), size = 38.dp, tint = inkOn(accent))
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -229,7 +231,7 @@ private fun ChapterBanner(chapter: Chapter, progress: Map<Int, LevelProgressEnti
             Text(
                 text = stringResource(R.string.chapter_progress, cleared, range.count(), stars, range.count() * 3),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White
+                color = inkOn(accent)
             )
         }
     }
@@ -273,7 +275,7 @@ private fun PathStop(
                     Text(
                         stringResource(R.string.start).uppercase(),
                         style = MaterialTheme.typography.labelLarge,
-                        color = accent
+                        color = accentText(accent)
                     )
                 }
                 Spacer(Modifier.height(8.dp))

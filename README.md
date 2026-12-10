@@ -10,36 +10,43 @@ An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Sl
 
 ## Download
 
-Get the latest APK from [Releases](https://github.com/shankumar7/Lumen-Slide/releases/latest) and open it on your phone. Android asks once to allow installs from your browser. After that, the game updates itself: it checks for a new release on launch and from **⋮ → Check for updates** on the home screen, downloads the APK and opens Android's installer. Your progress stays.
+Get the latest APK from [Releases](https://github.com/shankumar7/Lumen-Slide/releases/latest) and open it on your phone. Android asks once to allow installs from your browser. After that, the game updates itself over the air: it checks for a new release on launch, when you come back to it, and from **⋮ → Check for updates** on the home screen. On Wi-Fi it downloads the new version in the background, so installing is one tap on the **Version x is ready** card. Your progress stays.
 
 Coming from 1.1.0: uninstall it first. 1.2.0 and later are signed with a new release key, so Android won't install them over 1.1.0.
 
 ## Versions
 
-The current release is **1.2.1**. Each release's notes are in `release-notes/` and on the [Releases](https://github.com/shankumar7/Lumen-Slide/releases) page.
+The current release is **1.3.0**. Each release's notes are in `release-notes/` and on the [Releases](https://github.com/shankumar7/Lumen-Slide/releases) page.
 
 | Version | Released | Highlights |
 | --- | --- | --- |
+| [1.3.0](https://github.com/shankumar7/Lumen-Slide/releases/tag/v1.3.0) | 2026-12-10 | Playful redesign with Pebble the mascot, XP points, ranks, a daily goal, badges and combos, and over-the-air updates that download on Wi-Fi. |
 | [1.2.1](https://github.com/shankumar7/Lumen-Slide/releases/tag/v1.2.1) | 2026-12-08 | Maintenance release. No gameplay changes; first update delivered through the in-app updater. |
 | [1.2.0](https://github.com/shankumar7/Lumen-Slide/releases/tag/v1.2.0) | 2026-12-08 | Curling-sheet redesign with light and dark themes, Daily Rift, in-app updates, fairer lasers and hints. Signed with a new release key. |
 | [1.1.0](https://github.com/shankumar7/Lumen-Slide/releases/tag/v1.1.0) | 2026-12-06 | Home screen polish and GitHub release update checks. |
 
-## Screenshot
+## Screenshots
 
-![Lumen Slide home screen](docs/screenshots/home.png)
+| | Home | Levels | Play | Level cleared |
+| --- | --- | --- | --- | --- |
+| Light | ![Home, light theme](docs/screenshots/home_light.png) | ![Level path, light theme](docs/screenshots/levels_light.png) | ![Playing a level, light theme](docs/screenshots/play_light.png) | ![Level cleared with XP, light theme](docs/screenshots/cleared_light.png) |
+| Dark | ![Home, dark theme](docs/screenshots/home_dark.png) | ![Level path, dark theme](docs/screenshots/levels_dark.png) | ![Playing a level, dark theme](docs/screenshots/play_dark.png) | ![Level cleared with XP, dark theme](docs/screenshots/cleared_dark.png) |
 
 ## Features
 
 - 100 levels across five chapters, with boards that grow from 5×5 to 9×9.
 - Five puzzle mechanics: walls, stop pads, keys, portals, and laser hazards.
 - Offline progress tracking with best moves and up to three stars per level.
-- Haptic feedback for slides, key pickups, laser hits and level clears.
+- Haptic feedback for slides, key pickups, laser hits, each star and every unlock.
+- XP for every clear: first clears, stars, beating par and playing without hints all score, and perfect first clears in a row build a combo. Replays pay for improvements only.
+- Eight ranks from Pebble to Legend, a 100 XP daily goal ring, and ten badges to collect.
+- A celebratory result screen: stars pop in, XP counts up bonus by bonus, the rank bar fills, and rank-ups, the daily goal and new badges land with confetti.
 - Daily Rift: a new seeded board every day, with a mechanic mix that rotates through the week and a streak counter.
 - Hints computed from the current board state, plus undo and restart controls. A hint caps that run at two stars.
 - Laser hits send the stone back to the start but cost one move and can be undone.
 - From Amber Sanctum on, every generated level is checked so that its keys and lasers actually change the best route.
 - Swipe input and directional buttons.
-- Checks GitHub Releases on launch and from the home screen menu, then downloads the new APK and hands it to Android's installer.
+- Over-the-air updates from GitHub Releases: checks on launch and on return, downloads in the background on Wi-Fi, then one tap hands the APK to Android's installer.
 - Light and dark themes that follow the system setting. The design system is documented in `DESIGN.md`, the product brief in `PRODUCT.md`.
 
 ## Chapters

@@ -1,63 +1,68 @@
 # Design
 
-World: **the curling sheet.** A stone glides on pebbled ice until something stops it, and the target is the house. The app borrows four things from that world: its type (condensed scoreboard numerals), its palette (ice, granite, house red, house yellow), its density (a clean sheet with a few hard-edged objects on it) and one signature move: **the beacon is drawn as the house and the crystal as a stone**, so the board reads as a curling sheet. Navigation, controls and layout stay standard Material 3.
+World: **a friendly curling rink.** A stone glides on ice until something stops it, and the target is the house. The stone is **Pebble**, the mascot: it smiles on the board, thinks while a hint is computed, winces on a laser hit and cheers on a clear. The look is playful and tactile (chunky buttons on a darker lip, candy colours, rounded type) in the spirit of habit and learning games, while the board stays clean and readable.
 
-Banned in this app: gradients of any kind on UI, glows and halos, violet or lavender, glass/blur, gradient text, infinitely pulsing or spinning decoration, eyebrow labels above headings.
+Banned in this app: gradients on UI, glows and halos, glass/blur, gradient text, infinitely pulsing or spinning decoration, and any text that relies on colour alone.
 
 ## Colour
 
-Flat colour only. Light is "rink under arena lights"; dark is "arena after hours". Both are first-class and follow the system setting.
+Flat colour only. Light is warm paper; dark is a cosy night. Both are first-class and follow the system setting.
 
-| Role | Light | Dark | Use |
-|---|---|---|---|
-| background / surface | `#F5F7F7` | `#111415` | Ice / night ground |
-| surfaceContainerLowest…Highest | `#FFFFFF` `#EEF2F2` `#E8EDED` `#E1E7E7` `#DAE1E1` | `#0C0F10` `#171B1C` `#1B2021` `#242A2C` `#2E3537` | Grouped rows, cells, sheets |
-| onSurface | `#15191B` | `#E7ECEC` | Granite ink |
-| onSurfaceVariant | `#4E585C` | `#A8B2B5` | Secondary text |
-| outline / outlineVariant | `#7F898C` / `#CBD3D5` | `#768083` / `#384043` | Hairlines, dividers |
-| primary (house red) | `#C21F28` | `#FF8B85` | The one primary action, current level, hint direction |
-| primaryContainer | `#FFDAD7` | `#8C1820` | Selected/next level, highlighted pad key |
-| tertiary (house yellow) | `#7A5900` | `#F2C14E` | Stars in text, streak |
-| Star fill | `#F2B705` | `#F2B705` | Star icons only |
-| error | `#B3261E` | `#FFB4AB` | Laser hit, failures |
+| Role | Light | Dark |
+|---|---|---|
+| background | `#FFF8EF` paper | `#1C1916` night |
+| cards (surfaceContainerLowest) | `#FFFFFF` | `#2A2521` |
+| onSurface | `#3A2C25` cocoa ink | `#F8EFE4` cream ink |
+| onSurfaceVariant | `#85736A` | `#BFB0A2` |
+| outlineVariant (lips of neutral surfaces) | `#EBDCCB` | `#433B34` |
 
-Chapter pigments (flat, same in both themes, always paired with the chapter's tile glyph so colour is never the only cue): Dawn Courtyard granite `#4F5A5F`, Emerald Anchor `#1F8A4E`, Amber Sanctum `#C98A00`, Copper Rift `#A4532D`, Crimson Crown `#C21F28`.
+Candy colours, each with a darker lip used as the 3D edge under buttons and cards: Coral `#FF6B4A`, Mint `#2FC48A`, Sunny `#FFC23D`, Sky `#3FB3F0`, Berry `#F2547A`, Tangerine `#FF8C3A`. Stars are `#FFC23D`. XP is always Sunny with a bolt icon.
+
+Chapter colours (same in both themes, always paired with the chapter's tile glyph and name): Dawn Courtyard Sky, Emerald Anchor Mint, Amber Sanctum `#FFB020`, Copper Rift Tangerine, Crimson Crown Berry.
+
+### Contrast rules
+
+Every label must read in both themes; these two helpers enforce it:
+
+- `inkOn(face)`: text and icons drawn **on** a candy fill. White only when it reaches 4.5:1; otherwise a deep ink of the same hue (5–7:1). Bright candies such as Mint, Sky and Sunny therefore carry dark ink, never white.
+- `accentText(color)`: a candy colour used **as text** on the page. Bright on the dark theme, deepened to half brightness on light paper so it keeps at least 4.5:1.
+- Screens without a `Scaffold` must provide `LocalContentColor` themselves, otherwise plain `Text` falls back to black and vanishes on the dark theme.
 
 ## Board
 
-- Ice: `#E8EFEF` with sparse pebble dots `#D2DCDD` (light); `#1A2123` with `#243032` (dark). Faint cell hairlines.
-- Wall: granite block, flat `#3E474B`, lighter top band, 3 dp radius.
-- Stop pad: emerald rounded square with a light foothold bar.
-- Prism key: yellow diamond with an ink outline.
-- Warp portals: pair A copper ring; pair B teal `#2B6E6A` rounded square ring.
-- Laser: red cross on a pale red square.
-- Beacon: the house, concentric rings red / white / yellow / white button; locked = grey outline rings.
-- Crystal: a curling stone seen from above, granite disc with lighter rim and a red handle.
-- Last slide leaves a short-lived sweep mark (two thin ink lines), not a glow.
+- Ice: a soft checkerboard, light blue on paper, deep blue-grey at night, inside a chunky card.
+- Wall: a rounded stone block with a lighter top and two chips.
+- Stop pad: a mint rounded square with a foothold bar.
+- Prism key: a yellow gem. Warp portals: tangerine and sky rings. Laser: a berry cross on a pale square.
+- House (goal): concentric rings; locked = grey rings until every gem is collected.
+- The stone is Pebble seen from above. The last slide leaves short sweep marks.
 
 ## Type
 
-Barlow (UI, body) and Barlow Condensed (headlines, numbers), self-hosted in `res/font`. Numbers use tabular figures.
+Nunito (Medium to Black), self-hosted in `res/font`, OFL licence in `licenses/`.
 
-| Role | Face | Size / weight |
-|---|---|---|
-| display/headline | Barlow Condensed | 36 / 32 / 28 / 24 sp, Bold–SemiBold |
-| titleLarge | Barlow Condensed | 22 sp SemiBold |
-| titleMedium/Small | Barlow | 16 / 14 sp SemiBold |
-| body | Barlow | 16 / 14 / 12 sp Regular |
-| label | Barlow | 14 SemiBold, 12 / 11 Medium |
+| Role | Size / weight |
+|---|---|
+| display | 52 / 42 / 34 sp Black |
+| headline | 30 Black, 26 / 22 ExtraBold |
+| title | 20 / 17 / 15 sp ExtraBold |
+| body | 17 / 15 / 13 sp SemiBold |
+| label | 15 ExtraBold with slight tracking; smaller labels Bold |
 
-## Shape and elevation
+## Shape and depth
 
-Radii: 8 dp (small cells), 12 dp (cards, sheets' inner blocks), 16 dp (board, bottom sheet top corners). Buttons use Material's stadium shape. Elevation is tonal (surface containers); no drop shadows except the bottom sheet scrim.
+Radii 8 / 12 / 16 / 20 / 28 dp. Buttons and cards are "chunky": a face sitting 3–6 dp above a darker lip. Pressing sinks the face onto the lip in 90 ms. No drop shadows.
 
 ## Motion
 
 - Stone slide: strong ease-out `cubic(0.23, 1, 0.32, 1)`, 90 ms + 22 ms per cell, capped at 260 ms. Portal hops cut instantly.
-- Press feedback on custom pressables: scale 0.97 over 120 ms.
-- Result sheet: slides up 280 ms with `cubic(0.32, 0.72, 0, 1)`, exits faster (180 ms).
-- No idle animation on the board. The system "remove animations" setting is honoured by Compose's motion scale.
+- Result sheet: slides up 300 ms with `cubic(0.32, 0.72, 0, 1)`, exits in 180 ms. Confetti bursts once from Pebble.
+- Celebration order: stars pop in one by one (overshoot `cubic(0.34, 1.56, 0.64, 1)`, a haptic tick per star earned), then XP counts up, each bonus chip pops in, the rank bar fills, and rank-up, daily-goal and badge cards land last with a haptic.
+- No idle animation on the board other than Pebble's occasional blink.
 
-## Components
+## Rewards
 
-Material 3 only: TopAppBar, filled / tonal / outlined / text buttons, FilledTonalIconButton for the slide pad, ScrollableTabRow for chapters, AlertDialog for decisions, LinearProgressIndicator for real progress, DropdownMenu for secondary actions.
+- XP per clear: first clear 20, 10 per star, under par 15 or on par 10, no hints 5; a combo bonus for perfect first clears in a row (5 per extra clear, capped at 25); Daily Rift doubles everything. Replays pay 5 plus only what they improve (new stars 10 each, new best 10).
+- Ranks: Pebble 0, Slider 100, Sweeper 300, Skip 700, Curler 1200, Hammer 2000, Champion 3200, Legend 5000.
+- Daily goal: 100 XP, shown as a ring on the home screen.
+- Ten badges; locked ones show a padlock and the next one to chase is named under the shelf.

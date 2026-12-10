@@ -98,6 +98,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.theme.inkOn
 import com.example.ui.theme.accentText
+import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.layout.Layout
 
 private val SheetEnterEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
@@ -470,7 +475,14 @@ private fun ResultSheet(
                 )
         )
     }
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    // Leave the status bar and a sliver of the board visible above the sheet.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(top = 12.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
         AnimatedVisibility(
             visible = completion != null,
             enter = slideInVertically(tween(300, easing = SheetEnterEasing)) { it } + fadeIn(tween(160)),
@@ -507,11 +519,13 @@ private fun ResultContent(
     val reward = result.reward
     Column(
         modifier = Modifier
-            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Never scrolls: on a short screen the celebration shrinks to fit and the buttons stay put.
+        FitToHeight(modifier = Modifier.weight(1f, fill = false)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Mascot(mood = PebbleMood.CHEER, size = if (reward != null) 84.dp else 112.dp)
         PoppingStars(earned = result.stars)
         Spacer(Modifier.height(10.dp))
@@ -561,6 +575,8 @@ private fun ResultContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+        }
+        }
         }
         Spacer(Modifier.height(20.dp))
         if (result.hasNextLevel) {
@@ -623,6 +639,33 @@ private fun ResultStat(label: String, value: String, color: Color) {
             contentAlignment = Alignment.Center
         ) {
             Text(text = value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+/**
+ * Lays out [content] at its natural height and, when that is taller than the space given,
+ * scales it down (from the top centre) so everything fits without scrolling.
+ */
+@Composable
+private fun FitToHeight(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val placeable = measurables.first().measure(
+            constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        )
+        val scale = if (constraints.hasBoundedHeight && placeable.height > constraints.maxHeight) {
+            constraints.maxHeight / placeable.height.toFloat()
+        } else {
+            1f
+        }
+        val width = constraints.constrainWidth(placeable.width)
+        val height = (placeable.height * scale).roundToInt()
+        layout(width, height) {
+            placeable.placeWithLayer((width - placeable.width) / 2, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0.5f, 0f)
+            }
         }
     }
 }

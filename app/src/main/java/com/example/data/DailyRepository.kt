@@ -12,7 +12,9 @@ data class DailyProgress(
     val bestMovesToday: Int? = null,
     val starsToday: Int = 0,
     val currentStreak: Int = 0,
-    val longestStreak: Int = 0
+    val longestStreak: Int = 0,
+    /** Epoch days with a Daily Rift clear, kept for the last few weeks. */
+    val clearedDays: Set<Long> = emptySet()
 ) {
     val completedToday: Boolean get() = bestMovesToday != null
 }
@@ -60,9 +62,20 @@ class DailyRepository(private val prefs: SharedPreferences) {
             .putLong(KEY_LAST_CLEAR_DAY, maxOf(lastDay, epochDay))
             .putInt(KEY_STREAK, newStreak)
             .putInt(KEY_LONGEST, longest)
+            .putStringSet(KEY_CLEARED_DAYS, recentClearedDays(epochDay).toMutableSet())
             .apply()
         refresh()
         return isNewBest
+    }
+
+    /** Stored clear days plus [epochDay], trimmed to the last [HISTORY_DAYS] days. */
+    private fun recentClearedDays(epochDay: Long): Set<String> {
+        val stored = prefs.getStringSet(KEY_CLEARED_DAYS, mutableSetOf()).orEmpty()
+            .mapNotNull { it.toLongOrNull() }
+        return (stored + epochDay)
+            .filter { it > epochDay - HISTORY_DAYS }
+            .map { it.toString() }
+            .toSet()
     }
 
     fun reset() {
@@ -81,7 +94,10 @@ class DailyRepository(private val prefs: SharedPreferences) {
             bestMovesToday = if (bestDay == today) prefs.getInt(KEY_BEST_MOVES, -1).takeIf { it > 0 } else null,
             starsToday = if (bestDay == today) prefs.getInt(KEY_BEST_STARS, 0) else 0,
             currentStreak = liveStreak,
-            longestStreak = prefs.getInt(KEY_LONGEST, 0)
+            longestStreak = prefs.getInt(KEY_LONGEST, 0),
+            clearedDays = prefs.getStringSet(KEY_CLEARED_DAYS, mutableSetOf()).orEmpty()
+                .mapNotNull { it.toLongOrNull() }
+                .toSet()
         )
     }
 
@@ -93,6 +109,8 @@ class DailyRepository(private val prefs: SharedPreferences) {
         private const val KEY_LAST_CLEAR_DAY = "last_clear_day"
         private const val KEY_STREAK = "streak"
         private const val KEY_LONGEST = "longest_streak"
+        private const val KEY_CLEARED_DAYS = "cleared_days"
+        private const val HISTORY_DAYS = 35
         private const val MILLIS_PER_DAY = 86_400_000L
 
         /** Days since 1970-01-01 in the device's local time zone. */

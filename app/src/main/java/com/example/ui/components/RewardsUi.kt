@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -371,44 +372,70 @@ fun RewardPanel(outcome: RewardOutcome, modifier: Modifier = Modifier, startDela
         Spacer(Modifier.height(12.dp))
         RankProgressRow(outcome, startDelayMillis = startDelayMillis + 500)
         val extrasDelay = startDelayMillis + 1100
-        if (outcome.rankedUp || outcome.dailyGoalJustMet || outcome.newBadges.isNotEmpty()) {
+        val unlocks = buildList {
+            if (outcome.rankedUp) {
+                add(
+                    UnlockSpec(
+                        rankColor(outcome.rankAfter.number), Icons.Rounded.MilitaryTech,
+                        stringResource(R.string.rank_up_title, outcome.rankAfter.title),
+                        stringResource(R.string.rank_up_body, outcome.rankAfter.number), "rank_up_banner"
+                    )
+                )
+            }
+            if (outcome.dailyGoalJustMet) {
+                add(
+                    UnlockSpec(
+                        Mint, Icons.Rounded.EmojiEvents, stringResource(R.string.daily_goal_met_title),
+                        stringResource(R.string.daily_goal_met_body, Rewards.DAILY_GOAL_XP), "daily_goal_banner"
+                    )
+                )
+            }
+            outcome.newBadges.forEach { badge ->
+                add(
+                    UnlockSpec(
+                        achievementColor(badge), achievementIcon(badge),
+                        stringResource(R.string.badge_unlocked, badge.title), badge.description,
+                        "badge_unlocked_${badge.name.lowercase()}"
+                    )
+                )
+            }
+            outcome.questsCompleted.forEach { quest ->
+                add(
+                    UnlockSpec(
+                        Sky, Icons.Rounded.TaskAlt,
+                        stringResource(R.string.quest_complete_title, com.example.ui.screens.questTitle(quest.kind, quest.target)),
+                        stringResource(R.string.quest_complete_body, quest.rewardXp), "quest_done_${quest.kind.name.lowercase()}"
+                    )
+                )
+            }
+        }
+        if (unlocks.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
+            // At most two cards so the sheet always fits on screen; the rest are summed up.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                var index = 0
-                if (outcome.rankedUp) {
-                    Unlock(
-                        delay = extrasDelay + 150 * index++,
-                        color = rankColor(outcome.rankAfter.number),
-                        icon = Icons.Rounded.MilitaryTech,
-                        title = stringResource(R.string.rank_up_title, outcome.rankAfter.title),
-                        body = stringResource(R.string.rank_up_body, outcome.rankAfter.number),
-                        tag = "rank_up_banner"
-                    )
+                unlocks.take(MAX_UNLOCK_CARDS).forEachIndexed { i, spec ->
+                    Unlock(delay = extrasDelay + 150 * i, spec = spec)
                 }
-                if (outcome.dailyGoalJustMet) {
-                    Unlock(
-                        delay = extrasDelay + 150 * index++,
-                        color = Mint,
-                        icon = Icons.Rounded.EmojiEvents,
-                        title = stringResource(R.string.daily_goal_met_title),
-                        body = stringResource(R.string.daily_goal_met_body, Rewards.DAILY_GOAL_XP),
-                        tag = "daily_goal_banner"
-                    )
-                }
-                outcome.newBadges.forEach { badge ->
-                    Unlock(
-                        delay = extrasDelay + 150 * index++,
-                        color = achievementColor(badge),
-                        icon = achievementIcon(badge),
-                        title = stringResource(R.string.badge_unlocked, badge.title),
-                        body = badge.description,
-                        tag = "badge_unlocked_${badge.name.lowercase()}"
+                if (unlocks.size > MAX_UNLOCK_CARDS) {
+                    Text(
+                        text = stringResource(R.string.more_unlocks, unlocks.size - MAX_UNLOCK_CARDS) + "  ·  " +
+                            unlocks.drop(MAX_UNLOCK_CARDS).joinToString("  ·  ") { it.title },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         }
     }
 }
+
+private const val MAX_UNLOCK_CARDS = 2
+
+private class UnlockSpec(val color: Color, val icon: ImageVector, val title: String, val body: String, val tag: String)
 
 @Composable
 private fun RewardChip(label: String, points: Int, highlight: Boolean, modifier: Modifier = Modifier) {
@@ -474,7 +501,12 @@ private fun RankProgressRow(outcome: RewardOutcome, startDelayMillis: Int) {
 }
 
 @Composable
-private fun Unlock(delay: Int, color: Color, icon: ImageVector, title: String, body: String, tag: String) {
+private fun Unlock(delay: Int, spec: UnlockSpec) {
+    val color = spec.color
+    val icon = spec.icon
+    val title = spec.title
+    val body = spec.body
+    val tag = spec.tag
     val scale = remember { Animatable(0.6f) }
     val alpha = remember { Animatable(0f) }
     val haptics = LocalHapticFeedback.current

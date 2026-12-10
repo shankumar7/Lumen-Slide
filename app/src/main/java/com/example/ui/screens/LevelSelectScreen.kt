@@ -74,7 +74,9 @@ fun LevelSelectScreen(
     onSelectChapter: (Int) -> Unit,
     onSelectLevel: (Int) -> Unit,
     onToggleFreePlay: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** False when shown as a tab: tabs are top-level, so there is nothing to go back to. */
+    showBackButton: Boolean = true
 ) {
     BackHandler(onBack = onBack)
     val chapter = Chapter.entries[selectedChapterIndex.coerceIn(0, Chapter.entries.lastIndex)]
@@ -94,15 +96,19 @@ fun LevelSelectScreen(
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("level_select_back")) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.back_content_desc)
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onBack, modifier = Modifier.testTag("level_select_back")) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.back_content_desc)
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.width(12.dp))
                     }
                     Text(
                         stringResource(R.string.level_select_title),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = if (showBackButton) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
                         modifier = Modifier.weight(1f)
                     )
                     Box {

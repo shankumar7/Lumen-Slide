@@ -86,6 +86,12 @@ import com.example.ui.theme.lipFor
 import kotlin.math.roundToInt
 import com.example.ui.theme.inkOn
 import com.example.ui.theme.accentText
+import com.example.ui.theme.MintSoft
+import com.example.ui.theme.Mint
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 
 @Composable
 fun HomeScreen(
@@ -95,17 +101,15 @@ fun HomeScreen(
     rewards: RewardsState = RewardsState(),
     onContinuePlay: (Int) -> Unit,
     onPlayDaily: () -> Unit,
-    onOpenLevelSelect: (Int) -> Unit,
+    onOpenQuests: () -> Unit,
+    onOpenProfile: () -> Unit,
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: () -> Unit,
     onInstallUpdate: (String) -> Unit,
-    onOpenRelease: (String) -> Unit,
-    onResetProgress: () -> Unit
+    onOpenRelease: (String) -> Unit
 ) {
     var showHowToPlay by rememberSaveable { mutableStateOf(false) }
-    var showResetConfirm by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
 
     val nextLevel = overallProgress.highestUnlockedLevel
     val allCleared = overallProgress.completedCount >= Chapter.TOTAL_LEVELS
@@ -129,18 +133,8 @@ fun HomeScreen(
                         streak = dailyProgress.currentStreak,
                         stars = overallProgress.totalStars,
                         xp = rewards.totalXp,
-                        menuOpen = menuOpen,
-                        onMenuOpen = { menuOpen = it },
                         onHelp = { showHowToPlay = true },
-                        onCheckUpdates = {
-                            menuOpen = false
-                            showUpdateDialog = true
-                            onCheckForUpdates()
-                        },
-                        onReset = {
-                            menuOpen = false
-                            showResetConfirm = true
-                        }
+                        onOpenProfile = onOpenProfile
                     )
                 }
 
@@ -163,8 +157,7 @@ fun HomeScreen(
                         progress = overallProgress,
                         nextLevel = nextLevel,
                         allCleared = allCleared,
-                        onPlay = { onContinuePlay(if (allCleared) Chapter.TOTAL_LEVELS else nextLevel) },
-                        onAllLevels = { onOpenLevelSelect(Chapter.forLevel(nextLevel).index) }
+                        onPlay = { onContinuePlay(if (allCleared) Chapter.TOTAL_LEVELS else nextLevel) }
                     )
                 }
 
@@ -184,8 +177,12 @@ fun HomeScreen(
                     }
                 }
 
+                item(key = "quests") {
+                    QuestsTeaser(rewards = rewards, onOpen = onOpenQuests)
+                }
+
                 item(key = "rank") {
-                    RankCard(rewards = rewards)
+                    RankCard(rewards = rewards, modifier = Modifier.clickableNoRipple(onOpenProfile))
                 }
 
                 item(key = "daily") {
@@ -195,60 +192,12 @@ fun HomeScreen(
                 item(key = "journey") {
                     JourneyCard(progress = overallProgress)
                 }
-
-                item(key = "badges") {
-                    BadgeShelf(earned = rewards.badges)
-                }
-
-                item(key = "chapters_header") {
-                    Text(
-                        text = stringResource(R.string.chapters_heading),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier
-                            .padding(top = 8.dp, start = 4.dp)
-                            .semantics { heading() }
-                    )
-                }
-
-                Chapter.entries.forEach { chapter ->
-                    item(key = "chapter_${chapter.index}") {
-                        ChapterCard(
-                            chapter = chapter,
-                            progress = overallProgress,
-                            onClick = { onOpenLevelSelect(chapter.index) }
-                        )
-                    }
-                }
             }
         }
     }
 
     if (showHowToPlay) {
         HowToPlayDialog(onDismiss = { showHowToPlay = false })
-    }
-
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text(stringResource(R.string.reset_progress_title)) },
-            text = { Text(stringResource(R.string.reset_progress_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showResetConfirm = false
-                        onResetProgress()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.testTag("confirm_reset_button")
-                ) { Text(stringResource(R.string.confirm_reset)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showResetConfirm = false },
-                    modifier = Modifier.testTag("cancel_reset_button")
-                ) { Text(stringResource(R.string.cancel)) }
-            }
-        )
     }
 
     if (showUpdateDialog) {
@@ -268,11 +217,8 @@ private fun TopStats(
     streak: Int,
     stars: Int,
     xp: Int,
-    menuOpen: Boolean,
-    onMenuOpen: (Boolean) -> Unit,
     onHelp: () -> Unit,
-    onCheckUpdates: () -> Unit,
-    onReset: () -> Unit
+    onOpenProfile: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -298,7 +244,7 @@ private fun TopStats(
             Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(22.dp))
             Text(text = "$stars", style = MaterialTheme.typography.titleMedium, color = accentText(Sunny))
         }
-        XpPill(xp = xp)
+        XpPill(xp = xp, modifier = Modifier.clickableNoRipple(onOpenProfile))
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onHelp, modifier = Modifier.testTag("how_to_play_button")) {
             Icon(
@@ -306,27 +252,6 @@ private fun TopStats(
                 contentDescription = stringResource(R.string.how_to_play),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        Box {
-            IconButton(onClick = { onMenuOpen(true) }, modifier = Modifier.testTag("home_menu_button")) {
-                Icon(
-                    Icons.Rounded.MoreVert,
-                    contentDescription = stringResource(R.string.more_options),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuOpen(false) }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.check_for_updates)) },
-                    onClick = onCheckUpdates,
-                    modifier = Modifier.testTag("check_updates_item")
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.reset_progress)) },
-                    onClick = onReset,
-                    modifier = Modifier.testTag("reset_progress_item")
-                )
-            }
         }
     }
 }
@@ -336,8 +261,7 @@ private fun ContinueCard(
     progress: OverallProgressUiState,
     nextLevel: Int,
     allCleared: Boolean,
-    onPlay: () -> Unit,
-    onAllLevels: () -> Unit
+    onPlay: () -> Unit
 ) {
     val chapter = Chapter.forLevel(nextLevel)
     val accent = chapter.accentColor
@@ -404,16 +328,6 @@ private fun ContinueCard(
                     )
                 }
             }
-        }
-        ChunkyButton(
-            onClick = onAllLevels,
-            colors = ChunkyColors.neutral(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .testTag("all_levels_button")
-        ) {
-            Text(stringResource(R.string.all_levels).uppercase())
         }
     }
 }
@@ -549,86 +463,7 @@ private fun JourneyCard(progress: OverallProgressUiState) {
 }
 
 @Composable
-private fun ChapterCard(chapter: Chapter, progress: OverallProgressUiState, onClick: () -> Unit) {
-    val range = chapter.startLevel..chapter.endLevel
-    val cleared = range.count { progress.progressByLevel.containsKey(it) }
-    val stars = range.sumOf { progress.progressByLevel[it]?.stars ?: 0 }
-    val unlocked = progress.freePlayUnlocked || progress.highestUnlockedLevel >= chapter.startLevel
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    ChunkyCard(
-        onClick = onClick,
-        color = if (unlocked) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .heightIn(min = 84.dp)
-            .testTag("chapter_row_${chapter.index}")
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Badge(
-                color = if (unlocked) chapter.accentColor else MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                TileGlyph(
-                    type = chapterGlyph(chapter),
-                    size = 36.dp,
-                    tint = if (unlocked) inkOn(chapter.accentColor) else MaterialTheme.colorScheme.outline
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = chapter.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (unlocked) MaterialTheme.colorScheme.onSurface else muted
-                )
-                Text(
-                    text = if (unlocked) {
-                        stringResource(R.string.chapter_row_detail, chapter.startLevel, chapter.endLevel, chapter.mechanicTag)
-                    } else {
-                        stringResource(R.string.unlock_after, chapter.startLevel - 1)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted
-                )
-                if (unlocked) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ChunkyProgressBar(
-                            fraction = cleared / range.count().toFloat(),
-                            color = chapter.accentColor,
-                            height = 10.dp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.chapter_cleared_short, cleared, range.count()),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = muted
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.Rounded.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(2.dp))
-                        Text(text = "$stars", style = MaterialTheme.typography.labelMedium, color = muted)
-                    }
-                }
-            }
-            if (!unlocked) {
-                Icon(
-                    Icons.Rounded.Lock,
-                    contentDescription = stringResource(R.string.locked),
-                    tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpdateDialog(
+internal fun UpdateDialog(
     state: UpdateCheckUiState,
     onDismiss: () -> Unit,
     onCheckAgain: () -> Unit,
@@ -756,7 +591,7 @@ private fun UpdateDialog(
 }
 
 @Composable
-private fun HowToPlayDialog(onDismiss: () -> Unit) {
+internal fun HowToPlayDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.how_to_play)) },
@@ -794,5 +629,55 @@ private fun LegendRow(glyph: @Composable () -> Unit, textRes: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.width(72.dp), contentAlignment = Alignment.CenterStart) { glyph() }
         Text(stringResource(textRes), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Taps without a ripple, for pills and cards that already have their own chunky look. */
+@Composable
+private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
+    this.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+
+/** Home's link to the Quests tab: how many quests are done, and a nudge when XP is waiting. */
+@Composable
+private fun QuestsTeaser(rewards: RewardsState, onOpen: () -> Unit) {
+    val done = rewards.quests.count { it.done }
+    val ready = rewards.claimableQuests
+    val highlight = ready > 0
+    ChunkyCard(
+        color = if (highlight) MintSoft else MaterialTheme.colorScheme.surfaceContainerLowest,
+        edge = if (highlight) Mint else MaterialTheme.colorScheme.outlineVariant,
+        onClick = onOpen,
+        modifier = Modifier.testTag("quests_teaser")
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Badge(color = Tangerine, modifier = Modifier.size(48.dp), shape = RoundedCornerShape(16.dp)) {
+                Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = inkOn(Tangerine), modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                val ink = if (highlight) Color(0xFF0D3626) else MaterialTheme.colorScheme.onSurface
+                val muted = if (highlight) Color(0xFF1E5B42) else MaterialTheme.colorScheme.onSurfaceVariant
+                Text(
+                    text = when {
+                        ready == 1 -> stringResource(R.string.quests_ready_one)
+                        ready > 1 -> stringResource(R.string.quests_ready, ready)
+                        else -> stringResource(R.string.todays_quests)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ink
+                )
+                Text(
+                    text = if (highlight) stringResource(R.string.quests_ready_body) else
+                        stringResource(R.string.quests_done_count, done, rewards.quests.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (highlight) Color(0xFF0D3626) else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

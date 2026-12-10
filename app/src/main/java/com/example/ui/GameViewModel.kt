@@ -13,6 +13,7 @@ import com.example.data.RewardOutcome
 import com.example.data.RewardsRepository
 import com.example.data.RewardsState
 import com.example.game.BadgeStats
+import com.example.game.ClearFacts
 import com.example.game.Rewards
 import com.example.game.Chapter
 import com.example.game.Direction
@@ -35,12 +36,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The four destinations in the bottom tab bar. */
+enum class MainTab { HOME, LEVELS, QUESTS, PROFILE }
+
 sealed interface AppScreen {
     data object Home : AppScreen
     data class LevelSelect(val chapterIndex: Int = 0) : AppScreen
+    data object Quests : AppScreen
+    data object Profile : AppScreen
     data class Play(val levelNumber: Int) : AppScreen
     data object Daily : AppScreen
 }
+
+/** The tab a screen belongs to, or null for full-screen play. */
+val AppScreen.tab: MainTab?
+    get() = when (this) {
+        AppScreen.Home -> MainTab.HOME
+        is AppScreen.LevelSelect -> MainTab.LEVELS
+        AppScreen.Quests -> MainTab.QUESTS
+        AppScreen.Profile -> MainTab.PROFILE
+        is AppScreen.Play, AppScreen.Daily -> null
+    }
 
 data class MoveSnapshot(
     val puckPos: GridPos,
@@ -177,6 +193,9 @@ class GameViewModel(
 
     private var returnToLevelSelectChapter: Int? = null
 
+    /** Where the Daily Rift returns to: the tab it was started from. */
+    private var dailyReturnScreen: AppScreen = AppScreen.Home
+
     /** Perfect (3-star) clears in a row this session; a lower result breaks the chain. */
     private var perfectCombo = 0
 
@@ -274,6 +293,29 @@ class GameViewModel(
         _screen.value = AppScreen.Home
     }
 
+    /** Switches tabs. The Levels tab opens on the chapter of the next level to play. */
+    fun openTab(tab: MainTab) {
+        returnToLevelSelectChapter = null
+        _screen.value = when (tab) {
+            MainTab.HOME -> AppScreen.Home
+            MainTab.LEVELS -> {
+                val current = _screen.value
+                if (current is AppScreen.LevelSelect) current
+                else AppScreen.LevelSelect(Chapter.forLevel(overallProgress.value.highestUnlockedLevel).index)
+            }
+            MainTab.QUESTS -> {
+                dailyRepository.refresh()
+                rewardsRepository?.refresh(DailyRepository.currentEpochDay(clock()))
+                AppScreen.Quests
+            }
+            MainTab.PROFILE -> AppScreen.Profile
+        }
+    }
+
+    /** Pays out a finished quest; returns the XP it gave (0 if it was not ready). */
+    fun claimQuest(index: Int): Int =
+        rewardsRepository?.claimQuest(index, DailyRepository.currentEpochDay(clock())) ?: 0
+
     fun openLevelSelect(chapterIndex: Int = 0) {
         val clamped = chapterIndex.coerceIn(0, Chapter.entries.lastIndex)
         _screen.value = AppScreen.LevelSelect(clamped)
@@ -302,6 +344,7 @@ class GameViewModel(
     fun startDaily() {
         dailyRepository.refresh()
         returnToLevelSelectChapter = null
+        dailyReturnScreen = _screen.value.takeIf { it == AppScreen.Quests } ?: AppScreen.Home
         val level = LevelGenerator.dailyLevel(dailyRepository.progress.value.today)
         _playState.value = PlayUiState(
             level = level,
@@ -317,7 +360,9 @@ class GameViewModel(
 
     fun navigateBackFromPlay() {
         val chapter = returnToLevelSelectChapter
-        if (chapter != null) {
+        if (_screen.value == AppScreen.Daily) {
+            _screen.value = dailyReturnScreen
+        } else if (chapter != null) {
             _screen.value = AppScreen.LevelSelect(chapter)
         } else {
             _screen.value = AppScreen.Home
@@ -417,7 +462,9 @@ class GameViewModel(
                     firstClear = firstClear,
                     isNewBest = isNewBest,
                     combo = combo,
-                    isDaily = dailyDay != null
+                    isDaily = dailyDay != null,
+                    noHint = hintsUsed == 0,
+                    underPar = newMoves < par
                 )
                 _playState.update { state ->
                     if (state.level === level && state.isSolved) {
@@ -469,7 +516,9 @@ class GameViewModel(
         firstClear: Boolean,
         isNewBest: Boolean,
         combo: Int,
-        isDaily: Boolean
+        isDaily: Boolean,
+        noHint: Boolean,
+        underPar: Boolean
     ): RewardOutcome? {
         val rewards = rewardsRepository ?: return null
         return try {
@@ -488,7 +537,8 @@ class GameViewModel(
             val starsByLevel = progress.mapValues { it.value.stars }
             val longestStreak = dailyRepository.progress.value.longestStreak
             withContext(Dispatchers.IO) {
-                rewards.award(lines, DailyRepository.currentEpochDay(clock()), combo) { xp, bestCombo ->
+                val facts = ClearFacts(stars = stars, noHint = noHint, underPar = underPar, isDaily = isDaily, xp = 0)
+                rewards.award(lines, DailyRepository.currentEpochDay(clock()), combo, facts) { xp, bestCombo ->
                     BadgeStats(
                         levelsCleared = progress.size,
                         threeStarLevels = starsByLevel.count { it.value >= 3 },

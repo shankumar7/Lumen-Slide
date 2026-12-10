@@ -7,6 +7,14 @@ import com.example.data.LevelProgressEntity
 import com.example.data.ProgressRepository
 import com.example.data.RewardsRepository
 import com.example.game.Badge
+import com.example.game.BadgeStats
+import com.example.game.ClearFacts
+import com.example.game.QuestKind
+import com.example.game.Quests
+import com.example.game.RewardLine
+import com.example.ui.AppScreen
+import com.example.ui.MainTab
+import com.example.ui.tab
 import com.example.game.RewardKind
 import com.example.ui.UpdateCheckStatus
 import com.example.updates.GitHubReleaseUpdateChecker
@@ -233,6 +241,62 @@ class GameViewModelTest {
         }
         assertNotNull("on mobile data the update waits for a tap", available)
         assertEquals(1, downloads)
+    }
+
+    @Test
+    fun questsTrackClearsPayOnceAndResetNextDay() {
+        val prefs = FakePrefs()
+        val rewards = RewardsRepository(prefs)
+        val day = 20_000L
+        rewards.refresh(day)
+        val quests = rewards.state.value.quests
+        assertEquals(Quests.PER_DAY, quests.size)
+        assertEquals("the Daily Rift is always the first quest", QuestKind.PLAY_DAILY, quests.first().spec.kind)
+        assertEquals("quests are all different kinds", quests.size, quests.map { it.spec.kind }.toSet().size)
+
+        // A Daily Rift clear completes the first quest and is reported on the result screen.
+        val facts = ClearFacts(stars = 3, noHint = true, underPar = true, isDaily = true, xp = 0)
+        val outcome = rewards.award(listOf(RewardLine(RewardKind.FIRST_CLEAR, 20)), day, combo = 1, facts = facts) { xp, combo ->
+            BadgeStats(0, 0, false, combo, 0, xp)
+        }
+        assertTrue(outcome.questsCompleted.any { it.kind == QuestKind.PLAY_DAILY })
+        val ready = rewards.state.value.quests.first()
+        assertTrue(ready.claimable)
+
+        val before = rewards.state.value.totalXp
+        assertEquals(ready.spec.rewardXp, rewards.claimQuest(0, day))
+        assertEquals(before + ready.spec.rewardXp, rewards.state.value.totalXp)
+        assertEquals("a quest pays only once", 0, rewards.claimQuest(0, day))
+        assertTrue(rewards.state.value.quests.first().claimed)
+
+        // Next day: fresh quests, nothing carried over.
+        rewards.refresh(day + 1)
+        assertTrue(rewards.state.value.quests.none { it.claimed || it.progress > 0 })
+        rewards.award(listOf(RewardLine(RewardKind.REPLAY, 5)), day + 1, combo = 0,
+            facts = facts.copy(isDaily = false)) { xp, combo -> BadgeStats(0, 0, false, combo, 0, xp) }
+        assertEquals(
+            "yesterday's daily clear must not count today",
+            0, rewards.state.value.quests.first().progress
+        )
+    }
+
+    @Test
+    fun tabsNavigateAndDailyReturnsToQuests() {
+        val vm = newViewModel()
+        vm.openTab(MainTab.QUESTS)
+        assertEquals(AppScreen.Quests, vm.screen.value)
+        vm.startDaily()
+        assertEquals(AppScreen.Daily, vm.screen.value)
+        assertEquals("play screens hide the tab bar", null, vm.screen.value.tab)
+        vm.navigateBackFromPlay()
+        assertEquals("the Daily Rift returns to the tab it started from", AppScreen.Quests, vm.screen.value)
+
+        vm.openTab(MainTab.LEVELS)
+        assertTrue(vm.screen.value is AppScreen.LevelSelect)
+        vm.openTab(MainTab.PROFILE)
+        assertEquals(MainTab.PROFILE, vm.screen.value.tab)
+        vm.openTab(MainTab.HOME)
+        assertEquals(AppScreen.Home, vm.screen.value)
     }
 
     // --- helpers -----------------------------------------------------------------------------

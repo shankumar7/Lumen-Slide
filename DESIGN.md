@@ -65,4 +65,17 @@ Radii 8 / 12 / 16 / 20 / 28 dp. Buttons and cards are "chunky": a face sitting 3
 - XP per clear: first clear 20, 10 per star, under par 15 or on par 10, no hints 5; a combo bonus for perfect first clears in a row (5 per extra clear, capped at 25); Daily Rift doubles everything. Replays pay 5 plus only what they improve (new stars 10 each, new best 10).
 - Ranks: Pebble 0, Slider 100, Sweeper 300, Skip 700, Curler 1200, Hammer 2000, Champion 3200, Legend 5000.
 - Daily goal: 100 XP, shown as a ring on the home screen.
-- Ten badges; locked ones show a padlock and the next one to chase is named under the shelf.
+- Ten badges, listed in Profile; locked ones show a padlock.
+- Daily quests: three a day (always the Daily Rift, plus two picked by the date from clear levels, earn stars, perfect clears, no-hint clears, under par and earn XP). Each pays its XP once, when claimed.
+- The result sheet shows at most two unlock cards; anything more is summed up in one "+N more" line.
+
+## Navigation
+
+- Four tabs in a bottom bar: Home (Coral), Levels (Sky), Quests (Tangerine), Profile (Mint). The selected tab gets a candy pill in its colour with an `inkOn` icon and a small spring lift; Quests carries a Berry count badge when rewards wait.
+- Play and Daily Rift are full screen: the tab bar slides away and the system navigation bar hides (swipe up to show it for a moment). Back from a tab returns to Home.
+- The result sheet never scrolls: its content scales down to fit short screens and the buttons stay put.
+
+## Icon
+
+- Pebble's face on Sky `#3FB3F0` with a white floor band; adaptive with a monochrome layer for themed icons.
+- Settings (Profile): theme System / Light / Dark, and vibration on or off.

@@ -325,7 +325,13 @@ fun rewardLabel(line: RewardLine, combo: Int): String = when (line.kind) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RewardPanel(outcome: RewardOutcome, modifier: Modifier = Modifier, startDelayMillis: Int = 450) {
+fun RewardPanel(
+    outcome: RewardOutcome,
+    modifier: Modifier = Modifier,
+    startDelayMillis: Int = 450,
+    maxCards: Int = 2,
+    compact: Boolean = false
+) {
     val count = remember(outcome) { Animatable(0f) }
     LaunchedEffect(outcome) {
         count.animateTo(
@@ -340,14 +346,14 @@ fun RewardPanel(outcome: RewardOutcome, modifier: Modifier = Modifier, startDela
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = XpColor, modifier = Modifier.size(34.dp))
+            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = XpColor, modifier = Modifier.size(if (compact) 28.dp else 34.dp))
             Text(
                 text = stringResource(R.string.xp_gain, count.value.toInt()),
-                style = MaterialTheme.typography.displaySmall,
+                style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall,
                 color = accentText(XpColor)
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -369,7 +375,7 @@ fun RewardPanel(outcome: RewardOutcome, modifier: Modifier = Modifier, startDela
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
         RankProgressRow(outcome, startDelayMillis = startDelayMillis + 500)
         val extrasDelay = startDelayMillis + 1100
         val unlocks = buildList {
@@ -410,20 +416,21 @@ fun RewardPanel(outcome: RewardOutcome, modifier: Modifier = Modifier, startDela
             }
         }
         if (unlocks.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            // At most two cards so the sheet always fits on screen; the rest are summed up.
+            Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
+            // At most [maxCards] cards (fewer on short screens) so the sheet fits; the rest are summed up.
+            val cards = maxCards.coerceIn(0, MAX_UNLOCK_CARDS)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                unlocks.take(MAX_UNLOCK_CARDS).forEachIndexed { i, spec ->
+                unlocks.take(cards).forEachIndexed { i, spec ->
                     Unlock(delay = extrasDelay + 150 * i, spec = spec)
                 }
-                if (unlocks.size > MAX_UNLOCK_CARDS) {
+                if (unlocks.size > cards) {
+                    val rest = unlocks.drop(cards).joinToString("  ·  ") { it.title }
                     Text(
-                        text = stringResource(R.string.more_unlocks, unlocks.size - MAX_UNLOCK_CARDS) + "  ·  " +
-                            unlocks.drop(MAX_UNLOCK_CARDS).joinToString("  ·  ") { it.title },
+                        text = if (cards == 0) rest else stringResource(R.string.more_unlocks, unlocks.size - cards) + "  ·  " + rest,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        maxLines = if (cards == 0) 3 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth()
                     )

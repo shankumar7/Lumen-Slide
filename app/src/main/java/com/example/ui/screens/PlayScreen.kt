@@ -92,6 +92,11 @@ import com.example.ui.theme.Tangerine
 import kotlin.math.cos
 import kotlin.math.sin
 import com.example.ui.components.RewardPanel
+import com.example.ui.components.FitText
+import com.example.ui.components.FitToHeight
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LocalContentColor
@@ -166,17 +171,23 @@ fun PlayScreen(
                 .padding(bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+            // Short phones (or large system text) get tighter spacing and smaller controls,
+            // so the board keeps as much room as possible.
+            val compact = maxHeight < 700.dp
+            val tight = maxHeight < 600.dp
+            val gap = if (tight) 6.dp else if (compact) 8.dp else 12.dp
+            Column(modifier = Modifier.fillMaxSize()) {
                 TopProgress(
                     state = state,
                     onBack = onBack,
                     onOpenLevelSelect = onOpenLevelSelect
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
                 InfoPills(state = state, bestMoves = bestMovesForLevel)
-                Spacer(Modifier.height(12.dp))
-                PebbleSays(state = state, mood = mood)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(gap))
+                PebbleSays(state = state, mood = mood, mascotSize = if (tight) 40.dp else if (compact) 48.dp else 60.dp)
+                Spacer(Modifier.height(gap))
 
                 BoxWithConstraints(
                     modifier = Modifier
@@ -207,7 +218,7 @@ fun PlayScreen(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(gap + 2.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -219,6 +230,7 @@ fun PlayScreen(
                         tint = Sky,
                         enabled = state.history.isNotEmpty() && state.acceptsInput,
                         onClick = onUndo,
+                        height = if (compact) 46.dp else 54.dp,
                         modifier = Modifier.weight(1f).testTag("undo_button")
                     )
                     ActionButton(
@@ -231,6 +243,7 @@ fun PlayScreen(
                         tint = Sunny,
                         enabled = !state.isComputingHint && state.acceptsInput,
                         onClick = onHint,
+                        height = if (compact) 46.dp else 54.dp,
                         modifier = Modifier.weight(1f).testTag("hint_button")
                     )
                     ActionButton(
@@ -239,29 +252,32 @@ fun PlayScreen(
                         tint = Coral,
                         enabled = state.acceptsInput,
                         onClick = onRestart,
+                        height = if (compact) 46.dp else 54.dp,
                         modifier = Modifier.weight(1f).testTag("restart_button")
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
 
+                val padHeight = if (tight) 50.dp else if (compact) 56.dp else 64.dp
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PadButton(Icons.Rounded.KeyboardArrowLeft, stringResource(R.string.move_left_desc),
                         state.hintDirection == Direction.LEFT, state.acceptsInput,
-                        { slide(Direction.LEFT) }, Modifier.weight(1f).testTag("dpad_left"))
+                        { slide(Direction.LEFT) }, Modifier.weight(1f).height(padHeight).testTag("dpad_left"))
                     PadButton(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up_desc),
                         state.hintDirection == Direction.UP, state.acceptsInput,
-                        { slide(Direction.UP) }, Modifier.weight(1f).testTag("dpad_up"))
+                        { slide(Direction.UP) }, Modifier.weight(1f).height(padHeight).testTag("dpad_up"))
                     PadButton(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.move_down_desc),
                         state.hintDirection == Direction.DOWN, state.acceptsInput,
-                        { slide(Direction.DOWN) }, Modifier.weight(1f).testTag("dpad_down"))
+                        { slide(Direction.DOWN) }, Modifier.weight(1f).height(padHeight).testTag("dpad_down"))
                     PadButton(Icons.Rounded.KeyboardArrowRight, stringResource(R.string.move_right_desc),
                         state.hintDirection == Direction.RIGHT, state.acceptsInput,
-                        { slide(Direction.RIGHT) }, Modifier.weight(1f).testTag("dpad_right"))
+                        { slide(Direction.RIGHT) }, Modifier.weight(1f).height(padHeight).testTag("dpad_right"))
                 }
+            }
             }
         }
 
@@ -322,12 +338,14 @@ private fun TopProgress(state: PlayUiState, onBack: () -> Unit, onOpenLevelSelec
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun InfoPills(state: PlayUiState, bestMoves: Int?) {
     val level = state.level
-    Row(
+    // Wraps onto a second line on narrow screens rather than squeezing a pill.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         val accent = level.chapter.accentColor
         StatPill(color = accent, edge = com.example.ui.theme.lipFor(accent)) {
@@ -360,27 +378,32 @@ private fun InfoPills(state: PlayUiState, bestMoves: Int?) {
                 text = stringResource(R.string.best_pill, bestMoves),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 2.dp)
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .padding(start = 2.dp)
+                    .align(Alignment.CenterVertically)
             )
         }
     }
 }
 
 @Composable
-private fun PebbleSays(state: PlayUiState, mood: PebbleMood) {
+private fun PebbleSays(state: PlayUiState, mood: PebbleMood, mascotSize: Dp) {
     val level = state.level
     val message = state.statusMessage ?: when {
         level.keys.isEmpty() -> stringResource(R.string.pebble_swipe)
         state.collectedKeys.size >= level.keys.size -> stringResource(R.string.pebble_keys_done)
         else -> stringResource(R.string.pebble_keys)
     }
+    // No fixed height: the bubble grows with large system text instead of cutting lines off.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp),
+            .heightIn(min = mascotSize + 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Mascot(mood = mood, size = 60.dp)
+        Mascot(mood = mood, size = mascotSize)
         SpeechBubble(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
@@ -415,18 +438,19 @@ private fun ActionButton(
     tint: Color,
     enabled: Boolean,
     onClick: () -> Unit,
+    height: Dp,
     modifier: Modifier = Modifier
 ) {
     ChunkyButton(
         onClick = onClick,
         enabled = enabled,
         colors = ChunkyColors.neutral(),
-        contentPadding = PaddingValues(horizontal = 8.dp),
-        modifier = modifier.height(54.dp)
+        contentPadding = PaddingValues(horizontal = 6.dp),
+        modifier = modifier.height(height)
     ) {
         Icon(icon, contentDescription = null, tint = if (enabled) tint else MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(5.dp))
+        FitText(label)
     }
 }
 
@@ -445,9 +469,9 @@ private fun PadButton(
         colors = if (highlighted) ChunkyColors.candy(Sunny) else ChunkyColors.candy(Sky),
         contentPadding = PaddingValues(0.dp),
         lip = 5.dp,
-        modifier = modifier.height(64.dp)
+        modifier = modifier
     ) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(36.dp))
+        Icon(icon, contentDescription = description, modifier = Modifier.size(34.dp))
     }
 }
 
@@ -502,7 +526,14 @@ private fun ResultSheet(
             ) {
                 Confetti(modifier = Modifier.matchParentSize())
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                    ResultContent(result, onReplay, onNextLevel, onLevels)
+                    BoxWithConstraints {
+                        val room = when {
+                            maxHeight >= 760.dp -> SheetRoom.ROOMY
+                            maxHeight >= 620.dp -> SheetRoom.MEDIUM
+                            else -> SheetRoom.SHORT
+                        }
+                        ResultContent(result, room, onReplay, onNextLevel, onLevels)
+                    }
                 }
             }
         }
@@ -512,6 +543,7 @@ private fun ResultSheet(
 @Composable
 private fun ResultContent(
     result: LevelCompletion,
+    room: SheetRoom,
     onReplay: () -> Unit,
     onNextLevel: () -> Unit,
     onLevels: () -> Unit
@@ -520,26 +552,35 @@ private fun ResultContent(
     Column(
         modifier = Modifier
             .navigationBarsPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 20.dp),
+            .padding(
+                start = 20.dp, end = 20.dp,
+                top = if (room == SheetRoom.ROOMY) 20.dp else 14.dp,
+                bottom = if (room == SheetRoom.ROOMY) 20.dp else 12.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Never scrolls: on a short screen the celebration shrinks to fit and the buttons stay put.
+        // Never scrolls. Shorter screens drop the less important parts (Pebble, the subtitle,
+        // unlock cards become one line); anything still too tall scales down, and the buttons stay put.
+        val roomy = room == SheetRoom.ROOMY
+        val short = room == SheetRoom.SHORT
         FitToHeight(modifier = Modifier.weight(1f, fill = false)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Mascot(mood = PebbleMood.CHEER, size = if (reward != null) 84.dp else 112.dp)
-        PoppingStars(earned = result.stars)
-        Spacer(Modifier.height(10.dp))
+        if (!short) {
+            Mascot(mood = PebbleMood.CHEER, size = if (!roomy) 60.dp else if (reward != null) 84.dp else 112.dp)
+        }
+        PoppingStars(earned = result.stars, big = roomy)
+        Spacer(Modifier.height(if (roomy) 10.dp else 6.dp))
         Text(
             text = when {
                 result.isDaily -> stringResource(R.string.daily_cleared)
                 result.hasNextLevel -> stringResource(R.string.level_complete, result.levelNumber)
                 else -> stringResource(R.string.all_100_complete)
             },
-            style = MaterialTheme.typography.headlineLarge,
+            style = if (short) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
-        Text(
+        if (!short) Text(
             text = when {
                 result.isDaily -> stringResource(R.string.pebble_daily_done)
                 result.stars >= 3 -> stringResource(R.string.pebble_three_stars)
@@ -550,7 +591,7 @@ private fun ResultContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (roomy) 14.dp else 10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ResultStat(stringResource(R.string.moves_title), "${result.moves}", Sky)
             ResultStat(stringResource(R.string.par_title), "${result.parMoves}", Mint)
@@ -564,8 +605,16 @@ private fun ResultContent(
             }
         }
         if (reward != null) {
-            Spacer(Modifier.height(16.dp))
-            RewardPanel(outcome = reward)
+            Spacer(Modifier.height(if (roomy) 16.dp else 10.dp))
+            RewardPanel(
+                outcome = reward,
+                maxCards = when (room) {
+                    SheetRoom.ROOMY -> 2
+                    SheetRoom.MEDIUM -> 1
+                    SheetRoom.SHORT -> 0
+                },
+                compact = !roomy
+            )
         }
         if (result.hintsUsed > 0) {
             Spacer(Modifier.height(10.dp))
@@ -578,19 +627,19 @@ private fun ResultContent(
         }
         }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (roomy) 20.dp else 12.dp))
         if (result.hasNextLevel) {
             ChunkyButton(
                 onClick = onNextLevel,
                 colors = ChunkyColors.candy(Mint),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .height(if (short) 52.dp else 60.dp)
                     .testTag("next_level_button")
             ) {
-                Text(stringResource(R.string.continue_label).uppercase(), style = MaterialTheme.typography.titleMedium)
+                FitText(stringResource(R.string.continue_label).uppercase(), style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(if (short) 8.dp else 10.dp))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -599,18 +648,20 @@ private fun ResultContent(
             ChunkyButton(
                 onClick = onReplay,
                 colors = ChunkyColors.neutral(),
-                modifier = Modifier.weight(1f).height(54.dp).testTag("replay_level_button")
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                modifier = Modifier.weight(1f).height(if (short) 48.dp else 54.dp).testTag("replay_level_button")
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.replay).uppercase())
+                FitText(stringResource(R.string.replay).uppercase())
             }
             ChunkyButton(
                 onClick = onLevels,
                 colors = ChunkyColors.neutral(),
-                modifier = Modifier.weight(1f).height(54.dp).testTag("overlay_levels_button")
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                modifier = Modifier.weight(1f).height(if (short) 48.dp else 54.dp).testTag("overlay_levels_button")
             ) {
-                Text(
+                FitText(
                     (if (result.isDaily) stringResource(R.string.home) else stringResource(R.string.all_levels)).uppercase()
                 )
             }
@@ -643,36 +694,11 @@ private fun ResultStat(label: String, value: String, color: Color) {
     }
 }
 
-/**
- * Lays out [content] at its natural height and, when that is taller than the space given,
- * scales it down (from the top centre) so everything fits without scrolling.
- */
-@Composable
-private fun FitToHeight(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Layout(content = content, modifier = modifier) { measurables, constraints ->
-        val placeable = measurables.first().measure(
-            constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
-        )
-        val scale = if (constraints.hasBoundedHeight && placeable.height > constraints.maxHeight) {
-            constraints.maxHeight / placeable.height.toFloat()
-        } else {
-            1f
-        }
-        val width = constraints.constrainWidth(placeable.width)
-        val height = (placeable.height * scale).roundToInt()
-        layout(width, height) {
-            placeable.placeWithLayer((width - placeable.width) / 2, 0) {
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = TransformOrigin(0.5f, 0f)
-            }
-        }
-    }
-}
+/** How much height the result sheet has, which decides what it shows. */
+private enum class SheetRoom { ROOMY, MEDIUM, SHORT }
 
-/** Stars pop in one after another with a small overshoot. */
 @Composable
-private fun PoppingStars(earned: Int) {
+private fun PoppingStars(earned: Int, big: Boolean) {
     val haptics = LocalHapticFeedback.current
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         for (i in 1..3) {
@@ -688,7 +714,7 @@ private fun PoppingStars(earned: Int) {
                 contentDescription = null,
                 tint = if (got) StarYellow else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                 modifier = Modifier
-                    .size(if (i == 2) 58.dp else 48.dp)
+                    .size(if (big) (if (i == 2) 58.dp else 48.dp) else (if (i == 2) 46.dp else 38.dp))
                     .graphicsLayer {
                         scaleX = scale.value
                         scaleY = scale.value

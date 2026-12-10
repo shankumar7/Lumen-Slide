@@ -73,7 +73,9 @@ Radii 8 / 12 / 16 / 20 / 28 dp. Buttons and cards are "chunky": a face sitting 3
 
 - Four tabs in a bottom bar: Home (Coral), Levels (Sky), Quests (Tangerine), Profile (Mint). The selected tab gets a candy pill in its colour with an `inkOn` icon and a small spring lift; Quests carries a Berry count badge when rewards wait.
 - Play and Daily Rift are full screen: the tab bar slides away and the system navigation bar hides (swipe up to show it for a moment). Back from a tab returns to Home.
-- The result sheet never scrolls: its content scales down to fit short screens and the buttons stay put.
+- The result sheet never scrolls. By available height: roomy (760dp+) shows everything with up to two unlock cards; medium (620dp+) a smaller Pebble and one card; short drops Pebble and the subtitle and lists unlocks on one line. Anything still too tall is re-laid out wider and scaled down (`FitToHeight`), and the buttons stay put.
+- Play adapts to height: under 700dp spacing, Pebble and the buttons shrink; under 600dp more so. Pebble's bubble grows with text size, info pills wrap, and button labels use `FitText` (one line, shrinks to fit).
+- Checked at 320×568dp, 360×640dp, 412×915dp and at 1.3× font scale.
 
 ## Icon
 

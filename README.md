@@ -51,6 +51,7 @@ The current release is **1.4.0**. Each release's notes are in `release-notes/` a
 - A Profile tab with your rank, stats, all badges, chapter mastery and settings.
 - XP for every clear: first clears, stars, beating par and playing without hints all score, and perfect first clears in a row build a combo. Replays pay for improvements only.
 - Eight ranks from Pebble to Legend, a 100 XP daily goal ring, and ten badges to collect.
+- Fits small phones and large text sizes: the play screen and result screen adapt to the screen's height instead of cutting anything off.
 - A celebratory result screen that fits any screen without scrolling: stars pop in, XP counts up bonus by bonus, the rank bar fills, and rank-ups, the daily goal and new badges land with confetti.
 - Daily Rift: a new seeded board every day, with a mechanic mix that rotates through the week and a streak counter.
 - Hints computed from the current board state, plus undo and restart controls. A hint caps that run at two stars.

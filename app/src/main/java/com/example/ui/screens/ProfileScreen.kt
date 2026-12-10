@@ -236,10 +236,11 @@ private fun ProfileHero(rewards: RewardsState) {
                     Text(rank.title, style = MaterialTheme.typography.displaySmall, color = inkOn(color))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Bolt, contentDescription = null, tint = inkOn(color), modifier = Modifier.size(18.dp))
-                        Text(
+                        com.example.ui.components.FitText(
                             stringResource(R.string.xp_total, rewards.totalXp),
                             style = MaterialTheme.typography.titleSmall,
-                            color = inkOn(color)
+                            color = inkOn(color),
+                            minScale = 0.75f
                         )
                     }
                 }
@@ -294,7 +295,7 @@ private fun StatsGrid(progress: OverallProgressUiState, daily: DailyProgress, re
                                     stringResource(item.label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

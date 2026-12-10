@@ -119,10 +119,11 @@ fun QuestsScreen(
                 item(key = "goal") { DailyGoalCard(rewards.xpToday) }
                 item(key = "quests_header") {
                     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp, start = 4.dp)) {
-                        Text(
+                        com.example.ui.components.FitText(
                             stringResource(R.string.todays_quests),
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onBackground,
+                            minScale = 0.75f,
                             modifier = Modifier
                                 .weight(1f)
                                 .semantics { heading() }

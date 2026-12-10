@@ -1,5 +1,11 @@
 # Lumen Slide
 
+[![Latest release](https://img.shields.io/github/v/release/shankumar7/Lumen-Slide?label=release)](https://github.com/shankumar7/Lumen-Slide/releases/latest)
+[![Release build](https://github.com/shankumar7/Lumen-Slide/actions/workflows/release.yml/badge.svg)](https://github.com/shankumar7/Lumen-Slide/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform: Android 7.0+](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84.svg)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF.svg)
+
 An offline Android sliding puzzle game built with Kotlin and Jetpack Compose. Slide a curling stone across 100 ice boards, collect keys, use portals and stop pads, and stop it in the house in as few moves as possible.
 
 ## Download
@@ -84,3 +90,9 @@ Builds run on GitHub-hosted runners, which are free for public repositories. The
 - MVVM with `StateFlow`
 - Room for local progress storage
 - A deterministic puzzle engine with breadth-first search for optimal routes
+
+## License
+
+Lumen Slide is released under the [MIT License](LICENSE). Copyright (c) 2026 Pitta Shankumar.
+
+The bundled Barlow and Barlow Condensed fonts are by The Barlow Project Authors and are licensed separately under the [SIL Open Font License 1.1](licenses/Barlow-OFL.txt).
